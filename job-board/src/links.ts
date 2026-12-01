@@ -13,7 +13,8 @@ export const KOFI_URL = 'https://ko-fi.com/milindi';
 export const REPO_URL =
   'https://github.com/international-student-job-board/international-student-job-board.github.io';
 
-export const FEEDBACK_URL = `${REPO_URL}/issues/new?title=${encodeURIComponent('Feedback: ')}`;
+// The feedback & feature-request survey (Google Form), linked from the footer and How it works.
+export const FEEDBACK_URL = 'https://forms.gle/M7teGV8bS96pGzDn8';
 
 // Where employers send a role.
 export const JOB_EMAIL = 'milindi.beeloud@gmail.com';
