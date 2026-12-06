@@ -6,8 +6,6 @@ const NAV = [
   { route: 'companies', label: 'Startups and scaleups' },
   { route: 'about', label: 'How it works' },
   { route: 'post', label: 'Post a job' },
-  // Only ever built into a local dev bundle, so it can't reach the live site.
-  ...(process.env.NODE_ENV === 'development' ? [{ route: 'admin', label: 'Add a job' }] : []),
 ];
 
 export function Header({ route }: { route: string }) {

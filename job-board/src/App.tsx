@@ -1,4 +1,4 @@
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef } from 'react';
 import './App.css';
 import { useJobsData, useCompanyCount } from './useJobsData';
 import { useAppNavigation, overlayView } from './useAppNavigation';
@@ -47,17 +47,9 @@ import { PostJob } from './components/PostJob';
 import { Companies } from './components/Companies';
 import { Footer } from './components/Footer';
 
-/**
- * Split out so the admin and everything only it uses - the occupation writer, the constant
- * pickers, the tag editors - stay out of the bundle visitors download.
- */
-const AdminAddJob = lazy(() =>
-  import('./components/AdminAddJob').then((m) => ({ default: m.AdminAddJob }))
-);
-
 const PAGE_SIZE = 10;
 
-export { IS_LOCAL, jobShareUrl } from './routes';
+export { jobShareUrl } from './routes';
 
 function App() {
   const { jobs, previewJobs, status } = useJobsData();
@@ -257,11 +249,6 @@ function App() {
           <div className="about-inner">
             {route === 'about' && <About />}
             {route === 'post' && <PostJob />}
-            {route === 'admin' && (
-              <Suspense fallback={<p className="panel-note">Loading the form . . .</p>}>
-                <AdminAddJob />
-              </Suspense>
-            )}
           </div>
         </main>
         <Footer />
