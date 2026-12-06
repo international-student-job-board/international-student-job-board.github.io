@@ -18,6 +18,19 @@ const REFERENCES = [
     label: 'Skilled employment sponsors - 2025',
     url: 'https://www.homeaffairs.gov.au/foi/files/2025/fa-250101229-document-released.PDF',
   },
+  // Where the startups and their roles come from: Dealroom's open-access ecosystem sites, one
+  // per state that hosts one (find-startups crawls the same five).
+  {
+    label: 'Startup Ecosystem Victoria (Dealroom)',
+    url: 'https://ecosystem.innovationvictoria.com/',
+  },
+  { label: 'NSW Startup Ecosystem (Dealroom)', url: 'https://nsw.dealroom.co/' },
+  { label: 'Queensland Startup Ecosystem (Dealroom)', url: 'https://queensland.dealroom.co/' },
+  {
+    label: 'South Australia Startup Ecosystem (Dealroom)',
+    url: 'https://southaustralia.dealroom.co/',
+  },
+  { label: 'Western Australia Startup Ecosystem (Dealroom)', url: 'https://wa.dealroom.co/' },
 ];
 
 // Written from the same seat the readers are in, rather than a government page: networking,
@@ -26,10 +39,6 @@ const GUIDES = [
   {
     label: '🐝 My Two Rupees',
     url: 'https://medium.com/@milindi.beeloud/list/my-two-rupees-2311414b6960',
-  },
-  {
-    label: 'Levels.fyi',
-    url: 'https://www.levels.fyi/?tab=levels',
   },
   {
     label: 'Glassdoor company reviews',

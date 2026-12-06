@@ -1,14 +1,14 @@
-// The employers behind the "startups currently hiring" page, from content/companies.csv -
+// The employers behind the "startups currently hiring" page, from the published companies.csv -
 // its own file, separate from the jobs CSV. The two overlap: every row of jobs.csv also
 // carries its employer's columns, and the jobs page reads those (see jobs.ts).
 
 import { Company, placeKey } from './types';
 import { parseCsv, splitList, triState } from './csv';
-import { dataUrl } from './dataUrl';
+import { datasetUrl } from './dataUrl';
 
 export type { Company } from './types';
 
-const CSV_URL = dataUrl('/companies.csv');
+const CSV_URL = datasetUrl('companies.csv');
 
 /** The first of these columns the row actually has. */
 const pick = (row: Record<string, string>, ...names: string[]) =>

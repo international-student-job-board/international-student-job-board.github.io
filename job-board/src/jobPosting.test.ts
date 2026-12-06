@@ -42,7 +42,7 @@ describe('the app writes exactly what the static page does', () => {
       education: ['Master', 'Diploma'],
     },
     { salary: { source: 'advert', min: 120000, max: 120000, currency: 'USD' } },
-    { salary: { source: 'levels.fyi', minAud: 100000, maxAud: 140000, currency: 'AUD' } },
+    { salary: { source: '', minAud: 100000, maxAud: 140000, currency: 'AUD' } },
     { website: '', tagline: '', city: '', locationCity: '', locationState: '', posted: '' },
     { title: 'Nanny Job: North Richmond, NSW, 2754', city: 'North Richmond' },
   ];
@@ -133,9 +133,9 @@ describe('recommended properties', () => {
     expect(posting({ employmentType: '' }).employmentType).toBeUndefined();
   });
 
-  test('baseSalary is only the salary the employer stated, never an estimate', () => {
+  test('baseSalary is only the salary the employer stated', () => {
     expect(
-      posting({ salary: { source: 'levels.fyi', minAud: 100000, maxAud: 140000, currency: 'AUD' } })
+      posting({ salary: { source: '', minAud: 100000, maxAud: 140000, currency: 'AUD' } })
         .baseSalary
     ).toBeUndefined();
     expect(

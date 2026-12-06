@@ -104,9 +104,8 @@ export interface Job {
   applyUrl: string;
   company: Company;
   /**
-   * Working conditions, enriched from levels.fyi (and the advert where it is
-   * scrapeable) by the data pipeline. Each is one of the pick-lists in
-   * content/constants.json, or '' when nothing reliable was found.
+   * Working conditions, read from the job's advert by the data pipeline, or ''
+   * when nothing reliable was found.
    */
   employmentType: string;
   /** Usually one value, but a role can carry more than one - e.g. LinkedIn's
@@ -122,43 +121,28 @@ export interface Job {
 }
 
 /**
- * A role's pay, as far as it is known.
+ * A role's pay, as the employer stated it in the advert.
  *
- *  - `base` is a base-salary range, in its original currency and converted to AUD -
- *    always annualised; the pipeline rejects hourly/monthly figures rather than
- *    guess at converting them.
- *  - `estimateAud` is a single "typical" AUD figure (Glassdoor's median, or
- *    levels.fyi's total-comp estimate).
- *  - `source` is where the figure came from: `advert` (the employer published
- *    it - not an estimate), `glassdoor` or `levels.fyi` (an estimate).
- *  - `scope` says how specific an estimate is: `role` (this listing, or a
- *    same-title/same-seniority Glassdoor bucket) or `company` (no role match,
- *    so a company-wide average stands in instead). Blank for `advert` and for
- *    older rows enriched before this was recorded.
- *  - `sourceUrl` is the page to link to for a Glassdoor / levels.fyi figure.
- *
- * `isEstimate` is derived: true unless the source is the advert.
+ *  - `base` is a base-salary range, in its original currency and, for an AUD
+ *    figure, in AUD - always annualised; the pipeline rejects hourly/monthly
+ *    figures rather than guess at converting them.
+ *  - `source` is `advert` when the employer stated a figure, '' otherwise.
  */
-export type SalarySource = 'advert' | 'glassdoor' | 'levels.fyi' | '';
-export type SalaryScope = 'role' | 'company' | '';
+export type SalarySource = 'advert' | '';
 
 export interface Salary {
   base?: { min?: number; max?: number; currency: string; minAud?: number; maxAud?: number };
-  estimateAud?: number;
   source: SalarySource;
-  scope?: SalaryScope;
-  sourceUrl: string;
-  isEstimate: boolean;
 }
 
-/** True when a role carries any pay figure at all. */
+/** True when a role carries an AUD pay figure. */
 export function hasSalary(salary: Salary): boolean {
-  return Boolean(salary.base?.minAud || salary.base?.maxAud || salary.estimateAud);
+  return Boolean(salary.base?.minAud || salary.base?.maxAud);
 }
 
 /** The lowest and highest AUD figure a role's pay spans, for the range filter. */
 export function salaryRangeAud(salary: Salary): [number, number] | null {
-  const points = [salary.base?.minAud, salary.base?.maxAud, salary.estimateAud].filter(
+  const points = [salary.base?.minAud, salary.base?.maxAud].filter(
     (n): n is number => typeof n === 'number' && n > 0
   );
   if (!points.length) return null;

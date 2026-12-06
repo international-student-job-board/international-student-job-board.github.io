@@ -1,14 +1,19 @@
 import { render, screen } from '@testing-library/react';
 import { JobDetail } from './JobDetail';
-import { setOccupations } from '../references';
+import { setOccupationProfiles, setOccupations, setOscaOccupations } from '../references';
 import { Job, Salary } from '../types';
 
-const emptySalary: Salary = { source: '', sourceUrl: '', isEstimate: false };
+const emptySalary: Salary = { source: '' };
 
 // No Testing Library query reaches a fact's containing .fact block from its label text alone.
 const factFor = (label: string | RegExp): HTMLElement =>
   // eslint-disable-next-line testing-library/no-node-access
   screen.getByText(label).closest('.fact') as HTMLElement;
+
+// The same, found by the label of the fact's "i" - for labels a tooltip's own text also matches.
+const factWithTip = (tip: string): HTMLElement =>
+  // eslint-disable-next-line testing-library/no-node-access
+  screen.getByLabelText(tip).closest('.fact') as HTMLElement;
 
 const job = (over: Partial<Job> = {}): Job =>
   ({
@@ -52,7 +57,11 @@ const job = (over: Partial<Job> = {}): Job =>
     ...over,
   }) as Job;
 
-beforeEach(() => setOccupations({}));
+beforeEach(() => {
+  setOccupations({});
+  setOscaOccupations({});
+  setOccupationProfiles([], {});
+});
 
 test('the working-conditions facts show what a role carries and "Not specified" otherwise', () => {
   render(
@@ -74,44 +83,13 @@ test('the working-conditions facts show what a role carries and "Not specified" 
   expect(screen.queryByText('Posted')).not.toBeInTheDocument();
 });
 
-test('the employer facts carry no Glassdoor rating', () => {
-  render(<JobDetail job={job()} />);
-  expect(screen.queryByText('Glassdoor rating')).not.toBeInTheDocument();
-});
-
-test('an estimated salary shows the AUD figure and links its source', () => {
-  render(
-    <JobDetail
-      job={job({
-        salary: {
-          base: { minAud: 120000, maxAud: 157900, currency: 'AUD' },
-          estimateAud: 145000,
-          source: 'glassdoor',
-          sourceUrl: 'https://www.glassdoor.com.au/Salary/Culture-Amp-Salaries-E742274.htm',
-          isEstimate: true,
-        },
-      })}
-    />
-  );
-  // The figure itself is the link - no "Glassdoor" label text beside it -
-  // and it's marked an estimate with a leading "~".
-  const link = screen.getByRole('link', { name: /A\$120k/ });
-  expect(link).toHaveTextContent('~A$120k-A$158k');
-  expect(link).toHaveAttribute('href', expect.stringContaining('glassdoor.com.au'));
-  expect(link).toHaveAttribute('target', '_blank');
-  // The "i" beside the label still names the source.
-  expect(screen.getByLabelText('Salary source')).toBeInTheDocument();
-});
-
-test('a published salary carries no link, but the tooltip says it is stated directly', () => {
+test('an advertised salary shows the AUD figure, unlinked, and says it is from the advert', () => {
   render(
     <JobDetail
       job={job({
         salary: {
           base: { minAud: 95000, maxAud: 110000, currency: 'AUD' },
           source: 'advert',
-          sourceUrl: '',
-          isEstimate: false,
         },
       })}
     />
@@ -119,24 +97,46 @@ test('a published salary carries no link, but the tooltip says it is stated dire
   const fact = factFor('Salary');
   expect(fact).toHaveTextContent('A$95k-A$110k');
   expect(fact).not.toHaveTextContent('~');
+  expect(screen.queryByRole('link', { name: /A\$95k/ })).not.toBeInTheDocument();
   expect(screen.getByLabelText('Salary source')).toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: /glassdoor|levels/i })).not.toBeInTheDocument();
+  expect(screen.getByText(/stated directly in the job advert/i)).toBeInTheDocument();
 });
 
-test('an estimate scoped to the company, not the role, says so in the tooltip', () => {
+test('skill level, industries and OSCA unit group come from the occupation index', () => {
+  setOscaOccupations({
+    '261313': { name: 'Software Engineer', unitGroup: 'Software Programmers' },
+  });
+  setOccupationProfiles(
+    ['Professional, Scientific and Technical Services', 'Financial and Insurance Services'],
+    {
+      '261313': { skillLevel: '1', industries: [0, 1], jsa: '261313-software-engineers' },
+    }
+  );
   render(
     <JobDetail
-      job={job({
-        salary: {
-          estimateAud: 95000,
-          source: 'glassdoor',
-          scope: 'company',
-          sourceUrl: 'https://www.glassdoor.com.au/Salary/Acme-Salaries-E1.htm',
-          isEstimate: true,
-        },
-      })}
+      job={job({ anzsco2022: ['261313'], oscaCodes: ['261313'], oscaNames: ['Software Engineer'] })}
     />
   );
-  expect(screen.getByLabelText('Salary source')).toBeInTheDocument();
-  expect(screen.getByText(/averaged across the whole company/i)).toBeInTheDocument();
+
+  expect(factWithTip('What the skill level means')).toHaveTextContent('Level 1');
+  expect(screen.getByLabelText('What the skill level means')).toBeInTheDocument();
+
+  const industries = factWithTip('Where the industries come from');
+  expect(industries).toHaveTextContent('Professional, Scientific and Technical Services');
+  expect(screen.getByRole('link', { name: 'Financial and Insurance Services' })).toHaveAttribute(
+    'href',
+    expect.stringContaining('/industries/financial-and-insurance-services')
+  );
+  expect(screen.getByLabelText('Where the industries come from')).toBeInTheDocument();
+
+  expect(factWithTip('What an OSCA unit group is')).toHaveTextContent('Software Programmers');
+  expect(factWithTip('What an OSCA unit group is')).toHaveTextContent('2613');
+  expect(screen.getByLabelText('What an OSCA unit group is')).toBeInTheDocument();
+});
+
+test('a role with no profile shows "Not specified" for skill level, industry and OSCA unit group', () => {
+  render(<JobDetail job={job()} />);
+  expect(factWithTip('What the skill level means')).toHaveTextContent('Not specified');
+  expect(factWithTip('Where the industries come from')).toHaveTextContent('Not specified');
+  expect(factWithTip('What an OSCA unit group is')).toHaveTextContent('Not specified');
 });

@@ -7,48 +7,36 @@ Create React App + TypeScript. Builds into `../docs/`, which GitHub Pages serves
 
 ```bash
 npm install
-npm start            # data server + dev server together, on :4000 and :3000
+npm start            # the app, on :3000
 npm test
 npm run build:pages  # build into ../docs for Pages
 ```
 
-`npm start` runs **two** servers. `scripts/dev-server.js` serves and writes the
-data files on port 4000; CRA serves the app on port 3000 and forwards data
-requests to it. Starting CRA alone gives you a board with no jobs on it — see
-[Where the data lives](#where-the-data-lives).
+The app reads all of the board's data from the find-startups pipeline at runtime
+(see [Where the data lives](#where-the-data-lives)), so `npm start` needs only
+`REACT_APP_DATA_BASE_URL` in `.env`. There is no local data server.
 
-## Running it in separate steps
+## The build, step by step
 
-**Development** is normally one command, but the two servers `npm start`
-bundles together can run in separate terminals — useful when you want the data
-server up on its own (to hit `/api/jobs` directly, say) without also launching
-the browser-facing app:
-
-```bash
-npm run dev-server    # terminal 1: just the data server, on :4000
-npx react-scripts start   # terminal 2: just CRA, on :3000
-```
-
-`npm start` in a second terminal also works instead of the second command —
-it notices port 4000 is already answering and only starts CRA.
-
-**Deploying** (`npm run build:pages`) is three steps chained by npm's
-automatic `postbuild:pages` hook, each independently runnable:
+`npm run build:pages` is three steps chained by npm's automatic `postbuild:pages`
+hook, each independently runnable:
 
 ```bash
 # 1. compile the app into ../docs
 REACT_APP_BUILD_DATE=$(date +%Y-%m-%d) BUILD_PATH=../docs npx react-scripts build
 touch ../docs/.nojekyll
 
-node scripts/sync-data.js ../docs    # 2. copy content/*.json + CSVs into it
+node scripts/datasets.js             # 2. download jobs.csv + companies.csv into .datasets/
 node scripts/seo-assets.js ../docs   # 3. write 404.html, sitemap.xml, robots.txt,
                                      #    a page per address, and recent-jobs.csv
 ```
 
-Step 1 is the slow one. If you've only edited a file under `content/` and
-`../docs` already holds a build, steps 2 and 3 alone are enough to refresh the
-deployed data without rebuilding the app itself. Step 3 is safe to repeat over the
-same folder: it strips its own previous output before writing.
+Step 1 is the slow one. The app reads the board's data from the pipeline at
+runtime, so a new data run needs no deploy. What a deploy does refresh are the
+static role pages, the sitemap and `recent-jobs.csv`: if `../docs` already holds a
+build, steps 2 and 3 alone redo them from the latest data without rebuilding the app
+itself. Step 3 is safe to repeat over the same folder: it strips its own previous
+output before writing.
 
 ### The newest three days, pre-loaded
 
@@ -66,13 +54,13 @@ and the landing page's static HTML lists the same roles in full. Two consumers:
   number, or a role that isn't in the snapshot - rather than flash the wrong list.
 
 **"Three days" ends on the newest posting, not on today** (`scripts/recent-window.js`).
-The board is rebuilt when the data is refreshed, not daily, so a window measured
+The snapshot is taken when the site is built, not daily, so a window measured
 from the wall clock would shrink and then empty out the longer the data sat. The
 heading only says "Posted in the last 3 days" while the newest posting is from today
 or yesterday; otherwise it says "Latest roles" and gives the dates.
 
-The file is a build artefact: it lives in `../docs`, never in `content/`, and
-doesn't exist under `npm start` (the loader treats that as "no snapshot").
+The file is a build artefact: it lives in `../docs` and doesn't exist under
+`npm start` (the loader treats that as "no snapshot").
 
 ---
 
@@ -121,17 +109,27 @@ Two rules worth knowing when touching the page structure:
 
 ## Where the data lives
 
-| File | What it is | Written by |
-|---|---|---|
-| `content/australia_startup_scaleup_companies_jobs_anzsco.csv` | **The board.** One row per open role, with the employer's columns repeated on each of its roles | exported; Add a job (`/admin`) appends |
-| `content/australia_companies.csv` | Every Australian startup/scaleup, whether or not it has a role listed | exported |
-| `content/occupation-index.json` | ANZSCO code → occupation, lists, visas, assessing authority | `npm run fetch-occupations` |
-| `content/skilled-occupations.json` | The full Home Affairs list the index is built from | `npm run fetch-occupations` |
-| `content/constants.json` | The job-type pick-list | Add a job |
+The board's data is produced by the **find-startups** pipeline (a separate
+repository), which publishes it to S3 behind CloudFront every day. The app reads
+it from there at runtime, from `REACT_APP_DATA_BASE_URL` in `.env` (the pipeline's
+`datasets_base_url` Terraform output). `src/dataUrl.ts` builds every URL.
 
-The two CSVs carry the same 15 company columns; the jobs file adds 10 more for
-the role. Neither is derived from the other — the companies file includes
-employers with nothing listed, and the jobs file is the newer export.
+| File | What it is |
+|---|---|
+| `jobs.csv` | **The board.** One row per open role, with the employer's columns repeated on each of its roles |
+| `companies.csv` | Every Australian startup/scaleup, whether or not it has a role listed |
+| `occupation-index.json` | ANZSCO code → occupation, lists, visas, assessing authority |
+| `osca-index.json` | OSCA code → occupation and unit group |
+| `invitation-round.json` | Which SkillSelect round the jobs' *Invited Score* was read from |
+
+`occupation-index.json` also carries a profile for every ANZSCO occupation and unit
+group: its ABS skill level, the industries employing most people in it (from Jobs and
+Skills Australia, refreshed quarterly) and its JSA profile page. The role page shows
+those beside the OSCA unit group, which comes from `osca-index.json`.
+
+The two CSVs carry the same company columns, and the jobs file adds the role's.
+Neither is derived from the other: the companies file includes employers with
+nothing listed.
 
 **They are joined at load.** The jobs export leaves *Hires international
 students* blank on every row and that question is only recorded on the
@@ -151,8 +149,13 @@ Job city, Job country, Date posted, Job URL, Job ID,
 Invited Score                                               ← the role
 ```
 
-`src/jobs.ts` holds this column list and `scripts/data-files.js` holds a copy
-for the writer; the header line in the file is what proves they agree.
+The column list lives in `src/jobColumns.json`, which `src/jobs.ts` imports. The
+pipeline's `schemas.py` must say the same, and its tests hold a copy of the file. The
+build (`scripts/datasets.js`) fails if a downloaded `jobs.csv` header, or the
+`columns` in `manifest.json`, differs from it. Change the board first (it parses by
+header name), then the pipeline. Salary columns
+are read only when *Salary source* is `advert`: the board shows the employer's own
+figure or nothing.
 
 Notes on reading it:
 
@@ -180,140 +183,40 @@ from `occupation-index.json`. Nothing about a role's visa consequences is typed
 in by hand any more, which removes a whole class of disagreement: a role could
 previously name one assessor while its occupation named another.
 
-### Why `content/` and not `public/`
-
-Because CRA's dev server watches all of `public/` and reloads the browser when
-anything under it changes:
-
-```js
-// react-scripts/config/webpackDevServer.config.js
-static: { directory: paths.appPublic, watch: { ignored: ignoredFiles(paths.appSrc) } }
-```
-
-So while these files lived in `public/`, adding a skill wrote the file, the
-watcher saw the write, and the page reloaded out from under the half-filled form
-that had just added it. They were in `src/data/` before that, where webpack
-watched them and rebuilt the bundle — same bug, different watcher. Nothing
-watches `content/`.
-
-**In development** the files are served by `scripts/dev-server.js`. CRA routes
-them there on its own: it proxies any GET for a path that doesn't exist in
-`public/` and doesn't ask for HTML, so the URLs the app fetches are unchanged.
-
-**In a build**, `scripts/sync-data.js` copies them into the build output — it
-runs automatically as `postbuild` / `postbuild:pages`. It deliberately does not
-copy them into `public/`: a copy sitting there would be served in preference to
-the real file, and the site would quietly read a stale snapshot from the last
-build instead of what the admin just wrote.
-
-`scripts/data-files.js` is the one place that lists these files and their URLs.
-
 ### "The board is empty"
 
 Almost always one of two things:
 
-1. **No data server.** Nothing is listening on port 4000. `npm start` starts it
-   for you; `npm run dev-server` starts it on its own.
-2. **A stale process holding a port.** A dev server left running from days ago
-   can hold port 3000 or 4000 while answering nothing. Check and clear it:
+1. **`REACT_APP_DATA_BASE_URL` is wrong.** Check `.env` against the pipeline's
+   `datasets_base_url` output, and restart `npm start` (CRA reads `.env` once).
+   `curl -sI "$URL/jobs.csv"` should answer `200`.
+2. **A stale process holding port 3000.** A dev server left running from days ago
+   can hold the port while answering nothing. Check and clear it:
 
 ```bash
-lsof -nP -iTCP:3000 -sTCP:LISTEN     # and :4000
+lsof -nP -iTCP:3000 -sTCP:LISTEN
 lsof -ti:3000 | xargs kill
 ```
-
-`npm start` warns if port 4000 is held by something that isn't serving the data
-files, and kills the data server it started when it exits, so it doesn't leave
-orphans behind.
 
 ---
 
 ## The skilled occupation list
 
-`npm run fetch-occupations` downloads the Home Affairs list into
-`content/skilled-occupations.json` — **714 occupations**, each with its ANZSCO
-codes, which lists it sits on, which visas it unlocks, and who assesses the
-skills.
+The occupation reference is built by the find-startups pipeline from the Home
+Affairs skilled occupation list (refreshed quarterly) and published as
+`occupation-index.json`. The facts that shape how the board reads it:
 
-```
-CSOL       458        distinct assessing authorities   42
-ROL        220        occupations with no authority    24
-STSOL      216
-MLTSSL     216
-RSMS ROL    23
-```
-
-### There is no official download
-
-No CSV, no API, no bulk export — but it doesn't need scraping either. The whole
-table ships **inside the page**, in a single hidden form field, as the JSON blob
-that drives the page's own search box:
-
-```html
-<input id="ctl00_PlaceHolderMain_PageJSONDataHiddenField_Input"
-       value="[{&quot;occupation&quot;:&quot;Aeroplane Pilot&quot;,…}]" />
-```
-
-`scripts/fetch-occupation-lists.js` reads that field, so it is working from the
-same structured data the site's own search is built on rather than from rendered
-table markup — which is why a redesign of the table won't break it. What would
-break it is Home Affairs renaming the field, and the script fails loudly in that
-case rather than writing a half-empty file.
-
-The site returns 403 to anything that doesn't look like a browser, so the script
-sets a User-Agent.
-
-**Count:** the script finds 714 rows, all with distinct occupation names. The
-page itself was showing 691 — that gap is unexplained. It may be that the page's
-default view filters some rows, or the list may have changed. Worth a spot-check
-before relying on the total.
-
-### Is there an ABS version?
-
-Not of this. The two halves of the data belong to different agencies, and only
-one of them is ABS's:
-
-- **ABS owns the classification** — codes, titles, structure — and publishes it
-  as Excel. Note it is no longer ANZSCO: [**OSCA 2024**](https://www.abs.gov.au/statistics/classifications/osca-occupation-standard-classification-australia/latest-release)
-  replaced it on 6 December 2024, adding ~300 occupations and retiring ~250.
-  The [data downloads](https://www.abs.gov.au/statistics/classifications/osca-occupation-standard-classification-australia/2024-version-1-0/data-downloads)
-  include `OSCA structure.xlsx` and `OSCA correspondence tables v2.xlsx` — the
-  correspondence table is what maps ANZSCO ↔ OSCA if we ever migrate.
-- **Home Affairs owns everything migration-related**: which occupations are on
-  which list, which visas they unlock, and who assesses the skills. ABS never
-  publishes any of that.
-
-The authoritative source for the migration half is the legislative instrument —
-[LIN 19/051](https://www.legislation.gov.au/F2019L00278/latest/text) for
-subclasses 189, 190, 491, 485 and 407, with separate instruments for the CSOL —
-but those are PDF and Word, so the page's embedded JSON is the more parseable
-copy of the same facts. Nothing on data.gov.au carries the combination.
-
-### The two ANZSCO versions
-
-The list is split across two versions of ANZSCO, because the visas are:
-
-> **Subclasses 186 and 482 use ANZSCO 2022. Every other visa still uses ANZSCO 2013.**
-
-`skilled-occupations.json` keeps them as separate fields (`codes.anzsco2013`,
-`codes.anzsco2022`) rather than merging them. They agree for all but 6
-occupations, but picking one would silently hand the wrong code to whichever
-visa lost.
-
-This matters for the occupation picker:
-
-- **255 of the 714** occupations carry only a 2013 code.
-- Against `public/anzsco_codes.tsv` (ANZSCO 2022, 1,425 codes), 458 of 459 of
-  the 2022 codes match, but only 638 of 671 of the 2013 codes do.
-
-So a role picked from the current TSV can land on an occupation whose entry in
-the official list is keyed differently. Unresolved.
-
-### Not yet wired in
-
-`skilled-occupations.json` holds exactly the three fields the admin currently
-asks you to type by hand for each occupation — lists, assessing authority and
-eligible visas. Nothing reads the file yet.
+- **There is no official download.** The whole table ships inside the Home
+  Affairs page, as the JSON blob in a hidden form field that drives the page's
+  own search box. The pipeline reads that field and fails loudly if it moves.
+- **ABS owns the classification, Home Affairs the migration facts.** ABS
+  publishes ANZSCO and its successor, [OSCA 2024](https://www.abs.gov.au/statistics/classifications/osca-occupation-standard-classification-australia/latest-release).
+  Which lists an occupation is on, which visas it unlocks and who assesses it
+  come only from Home Affairs. The authoritative source is the legislative
+  instrument, [LIN 19/051](https://www.legislation.gov.au/F2019L00278/latest/text).
+- **Two ANZSCO versions.** Subclasses 186 and 482 use ANZSCO 2022, and every
+  other visa still uses ANZSCO 2013. The index keeps both codes and is keyed by
+  each, so a role carrying either resolves.
 
 ---
 
@@ -323,21 +226,26 @@ eligible visas. Nothing reads the file yet.
 npm run build:pages
 ```
 
-Then commit the updated `docs/` folder and push. The data files are copied into
-`docs/` by the `postbuild:pages` step, so whatever is in `content/` at build time
-is what goes live.
+Then commit the updated `docs/` folder and push. A GitHub Action,
+[`.github/workflows/rebuild-site.yml`](../.github/workflows/rebuild-site.yml), does
+exactly that every morning at about 05:30 Melbourne time, after the pipeline's 03:00
+run, and can be started by hand from the *Actions* tab. It builds with the
+`REACT_APP_DATA_BASE_URL` repository variable and commits `docs/` only if it changed.
+The board's data itself is not part of the deploy: the app reads it from the pipeline, so it updates every day on
+its own. The build needs that URL to answer, because it writes a static page per
+role from the latest `jobs.csv`, and it fails rather than deploy a site without
+them.
 
 ---
 
 ## Notes
 
 - **Backend.** Occupations, companies and jobs are headed for an AWS database.
-  Reads go through the loader modules (`jobs.ts`, `companies.ts`, `references.ts`,
-  `constants.ts`, `anzsco.ts`) and writes through `devApi.ts`, so the swap is a
-  change of URL and parsing rather than of call sites. Keep new data access
-  behind those.
-- **The admin is local-only.** `#/admin` renders in development builds only, and
-  the server that backs it binds to loopback.
+  Reads go through the loader modules (`jobs.ts`, `companies.ts`, `references.ts`),
+  so the swap is a change of URL and parsing rather than of call sites. Keep new
+  data access behind those.
+- **No admin.** Roles reach the board only through the pipeline; a correction to
+  one goes into the pipeline's hand-corrections file, not this repository.
 - **Design.** The UI follows *Refactoring UI*; the reasoning behind specific
   choices is in comments in `src/App.css` next to the rules they explain.
 

@@ -1,6 +1,5 @@
 import { computeFilterOptions, UNSPECIFIED, EMPTY_FILTERS, cutoff, matches } from './jobFilters';
 import { daysBeforeISO } from './format';
-import { setConstants } from './constants';
 import { Job } from './types';
 
 const job = (over: Partial<Job> = {}): Job =>
@@ -27,8 +26,6 @@ const job = (over: Partial<Job> = {}): Job =>
     salary: {
       base: { minAud: 120000, maxAud: 158000, currency: 'AUD' },
       source: 'advert',
-      sourceUrl: '',
-      isEstimate: false,
     },
     company: {
       name: 'Acme',
@@ -50,27 +47,7 @@ const job = (over: Partial<Job> = {}): Job =>
     ...over,
   }) as Job;
 
-beforeEach(() => {
-  setConstants({
-    jobLevel: ['Internship', 'Graduate', 'Junior', 'Mid', 'Senior', 'Lead'],
-    type: [],
-    arrangement: [],
-    educationLevel: [
-      'Diploma',
-      'Certification',
-      'Bachelor',
-      'Final year of degree',
-      'Master',
-      'Graduate Diploma',
-      'Graduate Certification',
-      'PhD',
-    ],
-    assessment: [],
-    skills: [],
-  });
-});
-
-test('job level options follow the hierarchy in content/constants.json, not A-to-Z', () => {
+test('job level options follow the level hierarchy, not A-to-Z', () => {
   const jobs = [
     job({ id: '1', jobLevels: ['Senior'] }),
     job({ id: '2', jobLevels: ['Junior'] }),
@@ -83,7 +60,7 @@ test('job level options follow the hierarchy in content/constants.json, not A-to
 test('a job level the hierarchy does not name sorts after every known rung', () => {
   const jobs = [
     job({ id: '1', jobLevels: ['Senior'] }),
-    job({ id: '2', jobLevels: ['Contractor'] }), // not in content/constants.json
+    job({ id: '2', jobLevels: ['Contractor'] }), // not a level the hierarchy names
     job({ id: '3', jobLevels: ['Internship'] }),
   ];
   expect(computeFilterOptions(jobs).jobLevels).toEqual(['Internship', 'Senior', 'Contractor']);

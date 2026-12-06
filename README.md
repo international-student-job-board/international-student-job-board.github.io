@@ -10,19 +10,24 @@ graduates, mapped with migration pathways and visa requirements**
 ```bash
 cd international-student-job-board.github.io/job-board
 npm install
-npm start                   # app on :3000, local data server on :4000
+npm start                   # app on :3000
 ```
 
 ```bash
-npm test                    # 233 tests
+npm test
 npm run build:pages         # build into ../docs, which GitHub Pages serves
-npm run fetch-occupations   # refresh the occupation reference from Home Affairs
 ```
 
-Deploying is `npm run build:pages`, then commit and push. It rebuilds `docs/`
-from scratch, so anything hand-added there is lost — put static files in
-`job-board/public/` instead. For the dev servers and the build broken into
-their individual steps, see [job-board/README.md](job-board/README.md#running-it-in-separate-steps).
+The jobs, companies and occupation data come from the find-startups pipeline,
+which publishes them daily behind CloudFront. The app reads them from
+`REACT_APP_DATA_BASE_URL` in `job-board/.env`.
+
+Deploying is `npm run build:pages`, then commit and push. The *Rebuild the site*
+GitHub Action ([.github/workflows/rebuild-site.yml](.github/workflows/rebuild-site.yml))
+does that every morning after the pipeline runs, and on demand from the *Actions*
+tab. It rebuilds `docs/` from scratch, so anything hand-added there is lost — put
+static files in `job-board/public/` instead. For the build broken into its
+individual steps, see [job-board/README.md](job-board/README.md#the-build-step-by-step).
 
 ## Credits
 

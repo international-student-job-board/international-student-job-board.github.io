@@ -1,0 +1,57 @@
+# Rebuilds the job board from the datasets the find-startups pipeline publishes, and commits
+# the result to docs/, which GitHub Pages serves.
+#
+# The pipeline runs at 03:00 Melbourne time; this runs after it, at about 05:30. Cron is in
+# UTC and doesn't follow daylight saving: 18:30 UTC is 05:30 AEDT (summer, UTC+11) and
+# 04:30 AEST (winter, UTC+10). Either is after the pipeline has published.
+name: Rebuild the site
+
+on:
+  schedule:
+    - cron: '30 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Never two rebuilds pushing at once.
+concurrency:
+  group: rebuild-site
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: job-board
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: job-board/package-lock.json
+
+      - run: npm ci
+
+      - name: Build the site into docs/
+        run: npm run build:pages
+        env:
+          # The pipeline's datasets_base_url Terraform output, set as a repository variable.
+          REACT_APP_DATA_BASE_URL: ${{ vars.REACT_APP_DATA_BASE_URL }}
+
+      - name: Commit docs/ if it changed
+        working-directory: .
+        run: |
+          git add -A docs
+          if git diff --cached --quiet; then
+            echo "docs/ is unchanged - nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Rebuild the site from the latest data"
+          git push
