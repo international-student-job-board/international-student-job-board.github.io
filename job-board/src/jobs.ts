@@ -1,14 +1,15 @@
-// content/jobs.csv is the board: one row per open role, with the employer's columns
+// jobs.csv is the board, published by the find-startups pipeline: one row per open role, with the employer's columns
 // repeated on each of its roles.
 
-import { Job, Company, Salary, SalarySource, SalaryScope, placeKey } from './types';
+import { Job, Company, Salary, placeKey } from './types';
 import { parseCsv, splitList, splitNames, triState, int, anzscoCodes, unitGroupCodes } from './csv';
 import { loadCompanies } from './companies';
 import { dateValue } from './format';
 import { setUnitGroupTitles, setInvitedScores } from './references';
-import { dataUrl } from './dataUrl';
+import { dataUrl, datasetUrl } from './dataUrl';
+import JOB_COLUMNS from './jobColumns.json';
 
-const JOBS_URL = dataUrl('/jobs.csv');
+const JOBS_URL = datasetUrl('jobs.csv');
 
 /** "80" -> 80, "" -> undefined. A blank cell means the occupation wasn't invited, which is
  * not the same thing as a score of zero. */
@@ -19,58 +20,13 @@ function invitedScore(value: string | undefined): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-/** The CSV's column names, in file order. */
-export const COLUMNS = [
-  'Company name',
-  'State',
-  'Segment',
-  'Type',
-  'Website',
-  'Growth stage',
-  'Employees',
-  'Industries',
-  'HQ city',
-  'HQ address',
-  'Company city',
-  'Company state',
-  'Tagline',
-  'LinkedIn',
-  'Job openings',
-  'Accredited sponsor',
-  'Hires international students',
-  'Job title',
-  'Job type',
-  'ANZSCO occupation',
-  'ANZSCO 2022',
-  'ANZSCO 2013',
-  'ANZSCO unit group',
-  'ANZSCO unit group title',
-  'OSCA occupation',
-  'OSCA code',
-  'Job city',
-  'Job location city',
-  'Job location state',
-  'Job country',
-  'Date posted',
-  'Job URL',
-  'Job ID',
-  'Invited Score',
-  // Enriched from levels.fyi by the data pipeline - see find-startups/enrich.py.
-  'Employment type',
-  'Job level',
-  'Work arrangement',
-  'Education level',
-  'Base salary min',
-  'Base salary max',
-  'Base salary currency',
-  'Base salary min AUD',
-  'Base salary max AUD',
-  'Company salary estimate AUD',
-  'Salary source',
-  'Salary source URL',
-  'Advert posted',
-  'Salary scope',
-] as const;
+/**
+ * The CSV's column names, in file order - the contract with the find-startups pipeline,
+ * whose schemas.py FINAL_COLUMNS must say the same (its tests hold a copy of this file).
+ * Kept as JSON so scripts/datasets.js checks a downloaded jobs.csv against the same list.
+ * Salary columns are read only when "Salary source" is "advert" (see toSalary).
+ */
+export const COLUMNS: readonly string[] = JOB_COLUMNS;
 
 function toCompany(row: Record<string, string>): Company {
   return {
@@ -130,19 +86,10 @@ function toSalary(row: Record<string, string>): Salary {
     min || max || minAud || maxAud
       ? { min, max, currency: currency || 'AUD', minAud, maxAud }
       : undefined;
-  const raw = (row['Salary source'] ?? '').trim().toLowerCase();
-  const source: SalarySource =
-    raw === 'advert' || raw === 'glassdoor' || raw === 'levels.fyi' ? raw : '';
-  const rawScope = (row['Salary scope'] ?? '').trim().toLowerCase();
-  const scope: SalaryScope = rawScope === 'role' || rawScope === 'company' ? rawScope : '';
-  return {
-    base,
-    estimateAud: int(row['Company salary estimate AUD']),
-    source,
-    sourceUrl: (row['Salary source URL'] ?? '').trim(),
-    isEstimate: source === 'glassdoor' || source === 'levels.fyi',
-    scope,
-  };
+  // Only the employer's own figure is a salary - anything else (an estimate from an
+  // older pipeline) is dropped rather than shown as if the advert said it.
+  const fromAdvert = (row['Salary source'] ?? '').trim().toLowerCase() === 'advert';
+  return fromAdvert && base ? { base, source: 'advert' } : { source: '' };
 }
 
 function toJob(row: Record<string, string>, company: Company): Job {

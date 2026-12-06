@@ -171,7 +171,7 @@ function leadFor(view, stats) {
   const pay =
     stats.payCount >= MIN_PAID
       ? ` Pay typically runs ${kAud(stats.payLow)}–${kAud(stats.payHigh)} ` +
-        `(median ${kAud(stats.payMedian)}) across the ${stats.payCount} roles that state or estimate it.`
+        `(median ${kAud(stats.payMedian)}) across the ${stats.payCount} roles whose advert states it.`
       : '';
   return `${opening}${sponsors}${pay}`;
 }

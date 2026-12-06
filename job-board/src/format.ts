@@ -47,17 +47,9 @@ export function formatSalary(min?: number, max?: number, currency = 'AUD'): stri
   return one ? formatMoney(one, currency) : '';
 }
 
-/**
- * A role's AUD pay for display: the converted base range, else the single
- * estimate figure - prefixed "~" when it's an estimate (Glassdoor / levels.fyi)
- * rather than a figure the employer published. "" when there's no pay at all.
- */
+/** A role's AUD pay for display, as the advert states it. "" when there's none. */
 export function formatSalaryAud(salary: Salary): string {
-  const value =
-    formatSalary(salary.base?.minAud, salary.base?.maxAud, 'AUD') ||
-    (salary.estimateAud ? formatMoney(salary.estimateAud, 'AUD') : '');
-  if (!value) return '';
-  return salary.isEstimate ? `~${value}` : value;
+  return formatSalary(salary.base?.minAud, salary.base?.maxAud, 'AUD');
 }
 
 /** What a field reads as when a role doesn't carry it. */
