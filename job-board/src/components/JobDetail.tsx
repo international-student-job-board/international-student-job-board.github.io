@@ -10,9 +10,16 @@ import {
   occupationListsFor,
   occupationListUrl,
   occupationListLabel,
-  salarySourceLabel,
-  salarySourceNote,
-  salarySourceUrl,
+  industriesFor,
+  INDUSTRY_NOTE,
+  JSA_INDUSTRIES_URL,
+  OSCA_CLASSIFICATION_URL,
+  OSCA_UNIT_GROUP_NOTE,
+  oscaUnitGroupsFor,
+  SALARY_NOTE,
+  SKILL_LEVEL_NOTE,
+  SKILL_LEVEL_URL,
+  skillLevelsFor,
   OCCUPATION_LIST_NOTE,
   resolveOsca,
   unitGroupsFor,
@@ -208,35 +215,9 @@ function Answer({ value, yes, no }: { value: boolean | undefined; yes: string; n
   return <>Not checked yet</>;
 }
 
-/**
- * A role's pay, as a single AUD figure or range - the advertised base range
- * if we have one, otherwise the estimate. An estimated figure is prefixed "~"
- * and links to its source (Glassdoor / levels.fyi); the "i" by the label
- * names the source.
- */
+/** A role's advertised base pay, as a single AUD figure or range. */
 function SalaryFact({ salary }: { salary: Salary }) {
-  const figure = formatSalaryAud(salary);
-  if (!figure) return <dd className="fact-value">{NOT_SPECIFIED}</dd>;
-
-  const source = salary.isEstimate ? salarySourceUrl(salary.sourceUrl) : undefined;
-  const href = source ? outboundHref(source, 'salary') : undefined;
-
-  return (
-    <dd className="fact-value">
-      {href ? (
-        <a
-          className="reference-link"
-          href={href}
-          title={['Salary estimate', salarySourceLabel(salary.source)].filter(Boolean).join(' - ')}
-          {...OUTBOUND}
-        >
-          {figure}
-        </a>
-      ) : (
-        figure
-      )}
-    </dd>
-  );
+  return <dd className="fact-value">{formatSalaryAud(salary) || NOT_SPECIFIED}</dd>;
 }
 
 // Apply action.
@@ -300,7 +281,9 @@ export function JobDetail({ job, titleLevel = 1 }: { job: Job; titleLevel?: 1 | 
   // row that adds nothing.
   const unitGroups = unitGroupsFor(job);
   const companyHref = outboundHref(company.website, 'employer');
-  const salaryNote = salarySourceNote(job.salary.source, job.salary.scope);
+  const skillLevels = skillLevelsFor(job);
+  const { industries, source: industrySource } = industriesFor(job);
+  const oscaUnitGroups = oscaUnitGroupsFor(job);
 
   return (
     <article className="job-detail" aria-labelledby="job-detail-title">
@@ -389,8 +372,8 @@ export function JobDetail({ job, titleLevel = 1 }: { job: Job; titleLevel?: 1 | 
             <div className="fact">
               <dt className="fact-label">
                 Salary{' '}
-                {hasSalary(job.salary) && salaryNote && (
-                  <InfoTooltip text={salaryNote} label="Salary source" placement="bottom" />
+                {hasSalary(job.salary) && (
+                  <InfoTooltip text={SALARY_NOTE} label="Salary source" placement="bottom" />
                 )}
               </dt>
               {hasSalary(job.salary) ? (
@@ -479,6 +462,22 @@ export function JobDetail({ job, titleLevel = 1 }: { job: Job; titleLevel?: 1 | 
             </div>
             <div className="fact">
               <dt className="fact-label">
+                Skill level{' '}
+                <InfoTooltip
+                  text={SKILL_LEVEL_NOTE}
+                  link={{ label: 'ANZSCO skill levels (ABS)', href: SKILL_LEVEL_URL }}
+                  label="What the skill level means"
+                  placement="bottom"
+                />
+              </dt>
+              <dd className="fact-value">
+                {skillLevels.length
+                  ? skillLevels.map((l) => `Level ${l}`).join(', ')
+                  : NOT_SPECIFIED}
+              </dd>
+            </div>
+            <div className="fact">
+              <dt className="fact-label">
                 ANZSCO unit group{unitGroups.length > 1 ? 's' : ''}{' '}
                 <InfoTooltip
                   text={UNIT_GROUP_NOTE}
@@ -522,6 +521,61 @@ export function JobDetail({ job, titleLevel = 1 }: { job: Job; titleLevel?: 1 | 
                         href={o.href}
                         title={`${o.name || o.code} on the ABS OSCA classification`}
                       />
+                    ))}
+                  </span>
+                )}
+              </dd>
+            </div>
+            <div className="fact">
+              <dt className="fact-label">
+                OSCA unit group{oscaUnitGroups.length > 1 ? 's' : ''}{' '}
+                <InfoTooltip
+                  text={OSCA_UNIT_GROUP_NOTE}
+                  link={{ label: 'OSCA classification (ABS)', href: OSCA_CLASSIFICATION_URL }}
+                  label="What an OSCA unit group is"
+                  placement="bottom"
+                />
+              </dt>
+              <dd className="fact-value">
+                {oscaUnitGroups.length === 0 ? (
+                  NOT_SPECIFIED
+                ) : (
+                  <span className="fact-values">
+                    {oscaUnitGroups.map((group) => (
+                      <CodedOccupation
+                        key={group.code}
+                        name={group.title}
+                        code={group.code}
+                        href={group.href}
+                        title={`OSCA unit group ${group.code} on the ABS classification`}
+                      />
+                    ))}
+                  </span>
+                )}
+              </dd>
+            </div>
+            <div className="fact">
+              <dt className="fact-label">
+                {industries.length > 1 ? 'Industries' : 'Industry'}{' '}
+                <InfoTooltip
+                  text={INDUSTRY_NOTE}
+                  link={
+                    industrySource ?? {
+                      label: 'Industry profiles (Jobs and Skills Australia)',
+                      href: JSA_INDUSTRIES_URL,
+                    }
+                  }
+                  label="Where the industries come from"
+                  placement="bottom"
+                />
+              </dt>
+              <dd className="fact-value">
+                {industries.length === 0 ? (
+                  NOT_SPECIFIED
+                ) : (
+                  <span className="fact-values">
+                    {industries.map((i) => (
+                      <Reference key={i.name} text={i.name} href={i.href} />
                     ))}
                   </span>
                 )}

@@ -3,7 +3,7 @@ import { WhatsNew } from './WhatsNew';
 
 const UPDATES = [
   { date: '2026-09-19', text: 'Browse jobs by city.' },
-  { date: '2026-09-11', text: 'Glassdoor ratings on every listing.' },
+  { date: '2026-09-11', text: 'Salary ranges on every listing.' },
 ];
 
 beforeEach(() => window.localStorage.clear());
@@ -13,15 +13,15 @@ describe('the what-is-new announcement', () => {
     render(<WhatsNew updates={UPDATES} today="2026-09-20" />);
     expect(screen.getByText(/browse jobs by city/i)).toBeInTheDocument();
     expect(screen.getByText(/19 Sept 2026/)).toBeInTheDocument();
-    expect(screen.queryByText(/glassdoor/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/salary ranges/i)).not.toBeInTheDocument();
   });
 
   test('the earlier ones are one click behind it', () => {
     render(<WhatsNew updates={UPDATES} today="2026-09-20" />);
     fireEvent.click(screen.getByRole('button', { name: /earlier updates/i }));
-    expect(screen.getByText(/glassdoor ratings on every listing/i)).toBeInTheDocument();
+    expect(screen.getByText(/salary ranges on every listing/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /hide earlier updates/i }));
-    expect(screen.queryByText(/glassdoor/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/salary ranges/i)).not.toBeInTheDocument();
   });
 
   test('dismissing hides it, and it stays hidden on the next visit', () => {

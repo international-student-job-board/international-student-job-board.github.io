@@ -26,8 +26,6 @@ const job = (over: Partial<Job> = {}): Job =>
     salary: {
       base: { minAud: 120000, maxAud: 158000, currency: 'AUD' },
       source: 'advert',
-      sourceUrl: '',
-      isEstimate: false,
     },
     company: {
       name: 'Acme',

@@ -20,7 +20,7 @@ const job = (over: Partial<Job> = {}): Job =>
     jobLevels: [],
     workArrangements: [],
     educationLevels: [],
-    salary: { source: '', sourceUrl: '', isEstimate: false },
+    salary: { source: '' },
     company: {
       name: 'Acme',
       segment: '',
@@ -140,8 +140,6 @@ describe('JobPosting structured data', () => {
         salary: {
           base: { minAud: 95000, maxAud: 110000, currency: 'AUD' },
           source: 'advert',
-          sourceUrl: '',
-          isEstimate: false,
         },
       }),
       `${ORIGIN}/jobs/7`,
@@ -156,19 +154,11 @@ describe('JobPosting structured data', () => {
     });
   });
 
-  test('an estimate is kept out of the structured data', () => {
-    const s = jobPostingSchema(
-      job({
-        salary: {
-          base: { minAud: 95000, maxAud: 110000, currency: 'AUD' },
-          source: 'glassdoor',
-          sourceUrl: 'https://www.glassdoor.com.au/Salary/x.htm',
-          isEstimate: true,
-        },
-      }),
-      `${ORIGIN}/jobs/7`,
-      ''
-    ) as Record<string, any>;
+  test('a salary not from the advert is kept out of the structured data', () => {
+    const s = jobPostingSchema(job({ salary: { source: '' } }), `${ORIGIN}/jobs/7`, '') as Record<
+      string,
+      any
+    >;
     expect(s.baseSalary).toBeUndefined();
   });
 
