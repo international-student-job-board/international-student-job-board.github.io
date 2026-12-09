@@ -10,8 +10,14 @@ import {
   listOccupations,
   visaUrl,
   occupationListLabel,
-  salarySourceNote,
-  salarySourceUrl,
+  SALARY_NOTE,
+  setOccupationProfiles,
+  setOscaOccupations,
+  skillLevelsFor,
+  industriesFor,
+  industryUrl,
+  oscaUnitGroupsFor,
+  oscaUnitGroupUrl,
 } from './references';
 import { Job } from './types';
 
@@ -190,32 +196,74 @@ describe('government links', () => {
     );
   });
 
-  test('the salary source note names the source, with no scope recorded', () => {
-    expect(salarySourceNote('levels.fyi')).toBe('Source: Levels.fyi');
-    expect(salarySourceNote('glassdoor')).toBe('An estimate.');
+  test('the salary note says the figure is from the advert', () => {
+    expect(SALARY_NOTE).toBe('Stated directly in the job advert - not an estimate.');
+  });
+});
+
+describe('occupation profiles: skill level, industries and OSCA unit group', () => {
+  const role = (over: Partial<Job>): Job =>
+    ({
+      anzsco2022: [],
+      anzsco2013: [],
+      anzscoUnitGroups: [],
+      anzscoUnitGroupTitles: [],
+      oscaCodes: [],
+      ...over,
+    }) as Job;
+  const INDUSTRIES = ['Professional, Scientific and Technical Services', "Children's Services"];
+
+  beforeEach(() => {
+    setOccupations({});
+    setOscaOccupations({});
+    setOccupationProfiles(INDUSTRIES, {
+      '261313': { skillLevel: '1', industries: [0], jsa: '261313-software-engineers' },
+      '2613': { industries: [1, 0], jsa: '2613-software-and-applications-programmers' },
+      '261399': { skillLevel: '1' },
+    });
   });
 
-  test('an advert-stated salary says so - it is not an estimate', () => {
-    expect(salarySourceNote('advert')).toBe('Stated directly in the job advert - not an estimate.');
+  test("the skill level is the occupation's, once", () => {
+    expect(skillLevelsFor(role({ anzsco2022: ['261313'], anzsco2013: ['261313'] }))).toEqual(['1']);
+    expect(skillLevelsFor(role({ anzsco2022: ['999999'] }))).toEqual([]);
   });
 
-  test('a role-scoped estimate says it is for this specific role', () => {
-    // An older Glassdoor estimate is described without naming Glassdoor.
-    expect(salarySourceNote('glassdoor', 'role')).toBe('An estimate for this specific role.');
-    expect(salarySourceNote('levels.fyi', 'role')).toBe(
-      'An estimate from Levels.fyi for this specific role.'
+  test("an occupation's own industries win, linked to JSA, with its profile as the source", () => {
+    const { industries, source } = industriesFor(role({ anzsco2022: ['261313'] }));
+    expect(industries.map((i) => i.name)).toEqual([INDUSTRIES[0]]);
+    expect(industries[0].href).toBe(
+      'https://www.jobsandskills.gov.au/data/occupation-and-industry-profiles/industries/professional-scientific-and-technical-services'
     );
+    expect(source?.href).toContain('/occupations-anzsco/261313-software-engineers');
   });
 
-  test('a company-scoped estimate says it is not this specific role', () => {
-    expect(salarySourceNote('glassdoor', 'company')).toBe(
-      'An estimate, averaged across the whole company - not this specific role.'
-    );
+  test("without the occupation's own figures, its unit group's are used, ranked", () => {
+    const { industries, source } = industriesFor(role({ anzsco2022: ['261399'] }));
+    expect(industries.map((i) => i.name)).toEqual([INDUSTRIES[1], INDUSTRIES[0]]);
+    expect(source?.href).toContain('/occupations-anzsco/2613-');
   });
 
-  test('a salary-source URL is passed through only for Glassdoor or levels.fyi', () => {
-    expect(salarySourceUrl('https://www.glassdoor.com.au/Salary/x.htm')).toContain('glassdoor');
-    expect(salarySourceUrl('https://www.levels.fyi/jobs?jobId=1')).toContain('levels.fyi');
-    expect(salarySourceUrl('https://evil.example/glassdoor.com')).toBeUndefined();
+  test('a role with no codes has no industries', () => {
+    expect(industriesFor(role({}))).toEqual({ industries: [] });
+  });
+
+  test("JSA's slugs drop apostrophes", () => {
+    expect(industryUrl("Children's Services")).toMatch(/\/industries\/childrens-services$/);
+  });
+
+  test('OSCA unit groups are the first four digits, once each, named from the OSCA index', () => {
+    setOscaOccupations({
+      '261313': { name: 'Software Engineer', unitGroup: 'Software Programmers' },
+      '261312': { name: 'Developer Programmer', unitGroup: 'Software Programmers' },
+    });
+    expect(oscaUnitGroupsFor(role({ oscaCodes: ['261313', '261312'] }))).toEqual([
+      {
+        code: '2613',
+        title: 'Software Programmers',
+        href: oscaUnitGroupUrl('2613'),
+      },
+    ]);
+    expect(oscaUnitGroupUrl('2613')).toMatch(/\/browse-classification\/2\/26\/261\/2613$/);
+    expect(oscaUnitGroupUrl('26')).toBeUndefined();
   });
 });

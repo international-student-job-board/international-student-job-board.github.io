@@ -2,6 +2,7 @@
 // assessment and ANZSCO fields.
 
 import { Job } from './types';
+import { datasetUrl } from './dataUrl';
 
 export const VISA_LISTING = 'https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing';
 
@@ -104,7 +105,7 @@ export function anzscoUrl(code: string): string | undefined {
   return `${ANZSCO_BROWSE}/${major}/${submajor}/${minor}/${unit}`;
 }
 
-/** The occupation reference: content/occupation-index.json, keyed by ANZSCO code. */
+/** The occupation reference: the published occupation-index.json, keyed by ANZSCO code. */
 export interface OccupationAssessor {
   name: string;
   url: string;
@@ -130,14 +131,18 @@ let OCCUPATIONS: Record<string, IndexEntry> = {};
 let RETRIEVED = '';
 
 export async function loadOccupations(): Promise<void> {
-  const res = await fetch(`${process.env.PUBLIC_URL || ''}/data/occupation-index.json`);
+  const res = await fetch(datasetUrl('occupation-index.json'));
   if (!res.ok) throw new Error(`Could not load the occupation index (${res.status})`);
   const payload = (await res.json()) as {
     retrieved?: string;
     occupations?: Record<string, IndexEntry>;
+    industries?: string[];
+    profiles?: Record<string, OccupationProfile>;
   };
   OCCUPATIONS = payload.occupations ?? {};
   RETRIEVED = payload.retrieved ?? '';
+  INDUSTRY_NAMES = payload.industries ?? [];
+  PROFILES = payload.profiles ?? {};
 }
 
 /** Replaces the whole reference. Used by tests to stand in a fixture. */
@@ -319,7 +324,7 @@ interface OscaEntry {
 let OSCA: Record<string, OscaEntry> = {};
 
 export async function loadOscaOccupations(): Promise<void> {
-  const res = await fetch(`${process.env.PUBLIC_URL || ''}/data/osca-index.json`);
+  const res = await fetch(datasetUrl('osca-index.json'));
   if (!res.ok) throw new Error(`Could not load the OSCA index (${res.status})`);
   const payload = (await res.json()) as { occupations?: Record<string, OscaEntry> };
   OSCA = payload.occupations ?? {};
@@ -368,6 +373,152 @@ export function oscaCodesFor(job: Job): string[] {
 export function oscaName(code: string): string {
   return OSCA[code.trim()]?.name ?? '';
 }
+
+/** The ABS page for a four-digit OSCA unit group. */
+export function oscaUnitGroupUrl(code: string): string | undefined {
+  const match = code.trim().match(/^(\d{4})$/)?.[1];
+  if (!match) return undefined;
+  return `${OSCA_BROWSE}/${[1, 2, 3, 4].map((n) => match.slice(0, n)).join('/')}`;
+}
+
+/**
+ * The OSCA unit groups a role sits in: the first four digits of each of its OSCA
+ * occupations, named from the OSCA index. A role mapped to two OSCA occupations in the same
+ * group shows the group once.
+ */
+export function oscaUnitGroupsFor(job: Job): { code: string; title: string; href?: string }[] {
+  const groups = new Map<string, string>();
+  job.oscaCodes.forEach((code) => {
+    const group = code.trim().slice(0, 4);
+    if (/^\d{4}$/.test(group) && !groups.has(group)) {
+      groups.set(group, OSCA[code.trim()]?.unitGroup ?? '');
+    }
+  });
+  return Array.from(groups, ([code, title]) => ({ code, title, href: oscaUnitGroupUrl(code) }));
+}
+
+/** What an OSCA unit group is, beside the role's. */
+export const OSCA_UNIT_GROUP_NOTE =
+  "The four-digit OSCA group the role's OSCA occupation belongs to, from the ABS " +
+  'Occupation Standard Classification for Australia.';
+
+/** The ABS OSCA classification browser, for the unit-group tooltip. */
+export const OSCA_CLASSIFICATION_URL = OSCA_BROWSE;
+
+// ---- Occupation profiles: skill level and industries -----------------------
+
+/**
+ * What the board knows about an ANZSCO code beyond the skilled lists, from the profiles in
+ * occupation-index.json - every occupation and unit group, not only those on a list:
+ * its ABS skill level, the industries employing most people in it (ranked, as positions in
+ * the index's `industries`) and its Jobs and Skills Australia profile page's slug.
+ */
+export interface OccupationProfile {
+  skillLevel?: string;
+  industries?: number[];
+  jsa?: string;
+}
+
+let INDUSTRY_NAMES: string[] = [];
+let PROFILES: Record<string, OccupationProfile> = {};
+
+/** Replaces the profiles. Used by tests to stand in a fixture. */
+export function setOccupationProfiles(
+  industries: string[],
+  profiles: Record<string, OccupationProfile>
+): void {
+  INDUSTRY_NAMES = industries;
+  PROFILES = profiles;
+}
+
+const JSA_PROFILES = 'https://www.jobsandskills.gov.au/data/occupation-and-industry-profiles';
+
+/** Jobs and Skills Australia's page for all industries, for the industry tooltip. */
+export const JSA_INDUSTRIES_URL = `${JSA_PROFILES}/industries`;
+
+/** JSA's URL slug: apostrophes dropped, every other run of punctuation a hyphen. */
+const jsaSlug = (text: string): string =>
+  text
+    .toLowerCase()
+    .replace(/'/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+/** "Financial and Insurance Services" -> its JSA industry profile page. */
+export function industryUrl(industry: string): string {
+  return `${JSA_INDUSTRIES_URL}/${jsaSlug(industry)}`;
+}
+
+/** The role's codes most specific first: its occupations, then its unit groups. */
+function profileCodesFor(job: Job): { occupations: string[]; unitGroups: string[] } {
+  return {
+    occupations: Array.from(new Set([...job.anzsco2022, ...job.anzsco2013])),
+    unitGroups: unitGroupCodesFor(job),
+  };
+}
+
+/** The ABS skill levels of the role's occupations, e.g. ["1"]. */
+export function skillLevelsFor(job: Job): string[] {
+  const levels = profileCodesFor(job)
+    .occupations.map((code) => PROFILES[code]?.skillLevel)
+    .filter((level): level is string => Boolean(level));
+  return Array.from(new Set(levels)).sort();
+}
+
+export interface RoleIndustries {
+  industries: { name: string; href: string }[];
+  /** The JSA profile the industries were read from, for the tooltip's link. */
+  source?: { label: string; href: string };
+}
+
+/**
+ * The industries employing most people in the role's occupation, ranked, from Jobs and
+ * Skills Australia. The occupation's own figures where JSA has them, else its unit group's.
+ */
+export function industriesFor(job: Job): RoleIndustries {
+  const { occupations, unitGroups } = profileCodesFor(job);
+  const [profilesByCode, industryNames] = [PROFILES, INDUSTRY_NAMES];
+  for (const codes of [occupations, unitGroups]) {
+    const profiles = codes.map((code) => profilesByCode[code]).filter((p) => p?.industries?.length);
+    if (!profiles.length) continue;
+    const names = Array.from(
+      new Set(profiles.flatMap((p) => (p.industries ?? []).map((i) => industryNames[i])))
+    ).filter(Boolean);
+    const first = profiles.find((p) => p.jsa);
+    return {
+      industries: names.map((name) => ({ name, href: industryUrl(name) })),
+      source: first?.jsa
+        ? {
+            label: 'Occupation profile (Jobs and Skills Australia)',
+            href: `${JSA_PROFILES}/occupations-anzsco/${first.jsa}`,
+          }
+        : undefined,
+    };
+  }
+  return { industries: [] };
+}
+
+/** What the industries are, beside them. */
+export const INDUSTRY_NOTE =
+  'The industries employing the most people in this occupation, most first, from Jobs and ' +
+  'Skills Australia. Where it has no figures for the occupation itself, those for its ' +
+  'ANZSCO unit group are shown.';
+
+// The ABS explanation of ANZSCO skill levels.
+export const SKILL_LEVEL_URL =
+  'https://www.abs.gov.au/statistics/classifications/anzsco-australian-and-new-zealand-standard-classification-occupations/2022/conceptual-basis-anzsco';
+
+/** What each skill level means, beside the role's. */
+export const SKILL_LEVEL_NOTE = [
+  'The ABS skill level of the ANZSCO occupation - the qualification or experience it ' +
+    'usually needs, from 1 (highest) to 5.',
+  '',
+  '1 - Bachelor degree or higher',
+  '2 - Associate degree, advanced diploma or diploma',
+  '3 - Certificate IV, or Certificate III with at least two years of on-the-job training',
+  '4 - Certificate II or III',
+  '5 - Certificate I or secondary education',
+].join('\n');
 
 // ---- ANZSCO unit groups ---------------------------------------------------
 
@@ -460,13 +611,13 @@ export function invitedOccupationCodesFor(job: Job): string[] {
   return job.invitedScore === undefined ? [] : occupationCodesFor(job);
 }
 
-// Which round "Invited Score" was read off - content/invitation_round.json, written by
-// find-startups/build.py alongside the CSVs, since that date belongs to the round, not to
+// Which round "Invited Score" was read off - invitation-round.json, published by
+// the find-startups pipeline alongside the CSVs, since that date belongs to the round, not to
 // any one job's row.
 let INVITATION_ROUND_DATE = '';
 
 export async function loadInvitationRound(): Promise<void> {
-  const res = await fetch(`${process.env.PUBLIC_URL || ''}/data/invitation-round.json`);
+  const res = await fetch(datasetUrl('invitation-round.json'));
   if (!res.ok) throw new Error(`Could not load the invitation round (${res.status})`);
   const payload = (await res.json()) as { roundDate?: string };
   INVITATION_ROUND_DATE = payload.roundDate ?? '';
@@ -533,44 +684,8 @@ export const OCCUPATION_LIST_NOTE = [
   ...Object.entries(OCCUPATION_LIST_NAMES).map(([code, name]) => `${code} - ${name}`),
 ].join('\n');
 
-/** How a salary source reads, for the link label beside a figure that isn't
- * the employer's own. */
-const SALARY_SOURCE_LABEL: Record<string, string> = {
-  glassdoor: '',
-  'levels.fyi': 'Levels.fyi',
-};
-
-export const salarySourceLabel = (source: string): string => SALARY_SOURCE_LABEL[source] ?? '';
-
-/**
- * What the salary figure is and where it came from, for the "i" beside it:
- * stated directly in the advert, an estimate for this specific role, or an
- * estimate averaged across the whole company when no role-specific figure was
- * found. `scope` is blank on rows enriched before this was tracked, which
- * falls back to the older, less specific wording rather than showing nothing.
- */
-export const salarySourceNote = (source: string, scope?: string): string => {
-  if (source === 'advert') return 'Stated directly in the job advert - not an estimate.';
-  if (!(source in SALARY_SOURCE_LABEL)) return '';
-  // Named only where the source is one the board still draws on - older rows can carry a
-  // Glassdoor estimate, which is described without naming it.
-  const label = salarySourceLabel(source);
-  const from = label ? ` from ${label}` : '';
-  if (scope === 'role') return `An estimate${from} for this specific role.`;
-  if (scope === 'company') {
-    return `An estimate${from}, averaged across the whole company - not this specific role.`;
-  }
-  return label ? `Source: ${label}` : 'An estimate.';
-};
-
-/** A Glassdoor / levels.fyi salary-source URL, passed through only when it is
- * one of those hosts. */
-export function salarySourceUrl(url: string): string | undefined {
-  const trimmed = (url ?? '').trim();
-  return /^https:\/\/(www\.)?(glassdoor\.[a-z.]+|levels\.fyi)\//.test(trimmed)
-    ? trimmed
-    : undefined;
-}
+/** What the salary figure is, for the "i" beside it. */
+export const SALARY_NOTE = 'Stated directly in the job advert - not an estimate.';
 
 export const VISA_DISCLAIMER =
   'This is a general guide, not legal or immigration advice.\n\nThe visa, pathway and ' +

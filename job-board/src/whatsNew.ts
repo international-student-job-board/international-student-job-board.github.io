@@ -13,7 +13,7 @@ export interface Update {
 export const UPDATES: Update[] = [
   {
     date: '2026-09-12',
-    text: 'Salary ranges and Glassdoor employer ratings!',
+    text: 'Salary ranges on listings!',
   },
 ];
 

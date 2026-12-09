@@ -20,23 +20,22 @@
     "web-vitals": "^2.1.4"
   },
   "scripts": {
-    "start": "node scripts/start.js",
-    "dev-server": "node scripts/dev-server.js",
-    "fetch-occupations": "node scripts/fetch-occupation-lists.js",
+    "start": "react-scripts start",
     "build": "REACT_APP_BUILD_DATE=$(date +%Y-%m-%d) react-scripts build",
-    "postbuild": "node scripts/sync-data.js build && node scripts/seo-assets.js build",
+    "prebuild": "node scripts/datasets.js",
+    "postbuild": "node scripts/seo-assets.js build",
     "build:pages": "REACT_APP_BUILD_DATE=$(date +%Y-%m-%d) BUILD_PATH=../docs react-scripts build && touch ../docs/.nojekyll",
-    "postbuild:pages": "node scripts/sync-data.js ../docs && node scripts/seo-assets.js ../docs",
+    "prebuild:pages": "node scripts/datasets.js",
+    "postbuild:pages": "node scripts/seo-assets.js ../docs",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
-    "build-osca": "node scripts/build-osca-index.js",
     "check:jobs": "node scripts/check-job-postings.js ../docs",
     "notify:google": "node scripts/notify-google.js",
     "lint": "eslint src --ext .ts,.tsx",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\""
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\"",
+    "check:datasets": "node scripts/datasets.js"
   },
-  "proxy": "http://localhost:4000",
   "eslintConfig": {
     "extends": [
       "react-app",

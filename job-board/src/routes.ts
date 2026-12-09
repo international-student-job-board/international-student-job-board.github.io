@@ -1,9 +1,6 @@
 // Real URLs, not fragments.
 
-export type Route = 'jobs' | 'companies' | 'post' | 'about' | 'admin';
-
-/** The admin route exists only in a local dev build. */
-export const IS_LOCAL = process.env.NODE_ENV === 'development';
+export type Route = 'jobs' | 'companies' | 'post' | 'about';
 
 /** Where the site is served from - "/" for a user site, "/repo/" otherwise. */
 export const BASE = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
@@ -27,7 +24,6 @@ export function parsePath(pathname: string): Location {
   if (first === 'about') return { route: 'about', jobId: null };
   if (first === 'post') return { route: 'post', jobId: null };
   if (first === 'companies') return { route: 'companies', jobId: null };
-  if (first === 'admin' && IS_LOCAL) return { route: 'admin', jobId: null };
   if (first === 'jobs') return { route: 'jobs', jobId: second ? decodeURIComponent(second) : null };
   return { route: 'jobs', jobId: null };
 }
@@ -54,7 +50,7 @@ export function pathFromLegacyHash(hash: string): string | null {
   if (!match) return null;
   const [first, second] = match[1].split('/');
   if (first === 'jobs' && second) return pathFor('jobs', decodeURIComponent(second));
-  if (first === 'about' || first === 'post' || first === 'companies' || first === 'admin') {
+  if (first === 'about' || first === 'post' || first === 'companies') {
     return pathFor(first as Route);
   }
   return first === '' ? pathFor('jobs') : null;

@@ -30,7 +30,7 @@ const {
   LEVEL_ORDER,
   typeLabel,
 } = require('./landing-pages');
-const { contentPath, DATA_FILES } = require('./data-files');
+const { datasetPath } = require('./datasets');
 const { jobPosting } = require('./job-posting');
 const { recentWindow, RECENT_DAYS } = require('./recent-window');
 
@@ -148,7 +148,7 @@ function lapses(posted) {
 }
 
 /** "120000" / "158000" -> "A$120k-A$158k"; a single figure, or blank. */
-function moneyAud(min, max, estimate) {
+function moneyAud(min, max) {
   const k = (n) => {
     const v = Math.round(Number(n));
     if (!Number.isFinite(v) || v <= 0) return '';
@@ -157,7 +157,7 @@ function moneyAud(min, max, estimate) {
   const lo = k(min);
   const hi = k(max);
   if (lo && hi) return lo === hi ? lo : `${lo}-${hi}`;
-  return lo || hi || k(estimate);
+  return lo || hi;
 }
 
 /** "Melbourne" + "Victoria" -> "Melbourne, Victoria"; no city, no place. */
@@ -168,12 +168,11 @@ function placeKey(city, state) {
   return region ? `${name}, ${region}` : name;
 }
 
-/** The middle of a pay range, else the estimate, else 0. */
-function midpoint(min, max, estimate) {
+/** The middle of a pay range, else its one end, else 0. */
+function midpoint(min, max) {
   const [lo, hi] = [min, max].map((n) => (Number.isFinite(n) && n > 0 ? n : 0));
   if (lo && hi) return Math.round((lo + hi) / 2);
-  if (lo || hi) return lo || hi;
-  return Number.isFinite(estimate) && estimate > 0 ? Math.round(estimate) : 0;
+  return lo || hi;
 }
 
 /** The numeric id in a LinkedIn job URL, or 0. LinkedIn allocates them roughly in time order. */
@@ -183,8 +182,7 @@ function linkedinId(url) {
 }
 
 function readJobs() {
-  const file = DATA_FILES.find((f) => f.url === '/jobs.csv');
-  const source = contentPath(file.name);
+  const source = datasetPath('jobs.csv');
   if (!fs.existsSync(source)) return { headerLine: '', jobs: [] };
 
   const lines = fs.readFileSync(source, 'utf8').split(/\r?\n/).filter(Boolean);
@@ -225,20 +223,14 @@ function readJobs() {
         levels: splitLevels(at(cells, 'Job level')),
         arrangement: at(cells, 'Work arrangement').trim(),
         education: at(cells, 'Education level').trim(),
-        salaryMinAud: Math.round(Number(at(cells, 'Base salary min AUD'))) || 0,
-        salaryMaxAud: Math.round(Number(at(cells, 'Base salary max AUD'))) || 0,
-        // One figure for the role, for summarising a page of them: the middle of its range,
-        // or the company's estimate when there is no range.
-        salaryMid: midpoint(
-          Number(at(cells, 'Base salary min AUD')),
-          Number(at(cells, 'Base salary max AUD')),
-          Number(at(cells, 'Company salary estimate AUD'))
-        ),
-        salary: moneyAud(
-          at(cells, 'Base salary min AUD'),
-          at(cells, 'Base salary max AUD'),
-          at(cells, 'Company salary estimate AUD')
-        ),
+        // Only the employer's own figure is a salary, as in the app (src/jobs.ts).
+        ...(() => {
+          const advert = at(cells, 'Salary source').trim().toLowerCase() === 'advert';
+          const aud = (name) => (advert ? Math.round(Number(at(cells, name))) || 0 : 0);
+          const [min, max] = [aud('Base salary min AUD'), aud('Base salary max AUD')];
+          // One figure for the role, for summarising a page of them: the middle of its range.
+          return { salaryMinAud: min, salaryMaxAud: max, salaryMid: midpoint(min, max), salary: moneyAud(min, max) };
+        })(),
         url: at(cells, 'Job URL').trim(),
         // What the JobPosting is built from (scripts/job-posting.js), split the way the app splits
         // the same cells, so the static page's markup and the app's come out the same.
@@ -282,8 +274,7 @@ function readJobs() {
 }
 
 function readCompanies() {
-  const file = DATA_FILES.find((f) => f.url === '/companies.csv');
-  const source = contentPath(file.name);
+  const source = datasetPath('companies.csv');
   if (!fs.existsSync(source)) return [];
 
   const lines = fs.readFileSync(source, 'utf8').split(/\r?\n/).filter(Boolean);
@@ -535,7 +526,7 @@ function main() {
       ['Employment type', job.employmentType],
       ['Job level', job.level],
       ['Work arrangement', job.arrangement],
-      ['Salary', job.salary && `${job.salary} (AUD, estimated where the ad doesn't state one)`],
+      ['Salary', job.salary && `${job.salary} (AUD, as stated in the advert)`],
       ['Education', job.education && job.education.replace(/;\s*/g, ', ')],
       ['ANZSCO occupation', job.occupation],
       ['Location', [job.city, job.country].filter(Boolean).join(', ')],
