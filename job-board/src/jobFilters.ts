@@ -1,7 +1,6 @@
 import { Job, hasSalary, salaryRangeAud, jobLocation } from './types';
 import { isRecent } from './jobs';
 import { dateValue, todayISO, daysBeforeISO } from './format';
-import { getConstant } from './constants';
 import {
   pathwayVisasFor,
   occupationCodesFor,
@@ -73,11 +72,35 @@ const answer = (value: boolean | undefined): string[] => [
 
 const uniqueSorted = (values: string[]) => Array.from(new Set(values)).sort();
 
+/** Job levels, most junior first - the values the data pipeline writes. */
+export const JOB_LEVEL_ORDER = [
+  'Internship',
+  'Graduate',
+  'Junior',
+  'Mid',
+  'Senior',
+  'Lead',
+  'Director',
+  'Executive',
+];
+
+/** Education levels, lowest first - the values the data pipeline writes. */
+export const EDUCATION_LEVEL_ORDER = [
+  'Diploma',
+  'Certification',
+  'Bachelor',
+  'Final year of degree',
+  'Master',
+  'Graduate Diploma',
+  'Graduate Certification',
+  'PhD',
+];
+
 /**
  * Orders values by rank in a hierarchy (e.g. "Internship" before "Senior"), rather than
  * alphabetically - for job level and education, where A-to-Z would scatter the natural
  * progression a reader expects to scan top to bottom. A value the hierarchy doesn't name
- * (a typo, or one not yet added to content/constants.json) sorts after every known rung
+ * (a typo, or one the pipeline started writing later) sorts after every known rung
  * rather than disappearing, and ties among unknown values keep their relative order.
  */
 const byHierarchy = (order: string[]) => {
@@ -261,11 +284,11 @@ export function computeFilterOptions(openJobs: Job[]): FilterOptions {
     jobStates: from(FACET_PICKERS.jobStates),
     types: from(FACET_PICKERS.types),
     employmentTypes: from(FACET_PICKERS.employmentTypes),
-    jobLevels: from(FACET_PICKERS.jobLevels, byHierarchy(getConstant('jobLevel'))),
+    jobLevels: from(FACET_PICKERS.jobLevels, byHierarchy(JOB_LEVEL_ORDER)),
     workArrangements: from(FACET_PICKERS.workArrangements),
     educationLevels: from(
       FACET_PICKERS.educationLevels,
-      byHierarchy(getConstant('educationLevel'))
+      byHierarchy(EDUCATION_LEVEL_ORDER)
     ),
     industries: from(FACET_PICKERS.industries),
     companyTypes: from(FACET_PICKERS.companyTypes),

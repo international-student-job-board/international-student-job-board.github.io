@@ -122,8 +122,8 @@ export const POSTED_WINDOWS = [
 export const SALARY_STEPS = [40_000, 60_000, 80_000, 100_000, 120_000, 150_000, 200_000, 250_000];
 
 export const SALARY_NOTE =
-  'If the salary is not provided in the job advert, an estimate is provided ' +
-  'where one can be found. Some jobs have neither, unfortunately.';
+  'Only salaries stated in the job advert are shown. Roles whose advert gives none ' +
+  'are left out when a salary range is picked.';
 
 /** The three answers the two hand-checked columns can hold. */
 export const answerLabel = (value: string) =>

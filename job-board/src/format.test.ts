@@ -11,8 +11,6 @@ import type { Salary } from './types';
 
 const salary = (over: Partial<Salary>): Salary => ({
   source: '',
-  sourceUrl: '',
-  isEstimate: false,
   ...over,
 });
 
@@ -70,15 +68,6 @@ describe('formatSalaryAud', () => {
         salary({ base: { currency: 'AUD', minAud: 95000, maxAud: 110000 }, source: 'advert' })
       )
     ).toBe('A$95k-A$110k');
-  });
-
-  test('a Glassdoor / levels.fyi figure is prefixed "~"', () => {
-    expect(
-      formatSalaryAud(
-        salary({ base: { currency: 'AUD', minAud: 120000, maxAud: 158000 }, isEstimate: true })
-      )
-    ).toBe('~A$120k-A$158k');
-    expect(formatSalaryAud(salary({ estimateAud: 145000, isEstimate: true }))).toBe('~A$145k');
   });
 
   test('no pay figure is the empty string', () => {

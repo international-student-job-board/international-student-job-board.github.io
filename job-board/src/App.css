@@ -1041,7 +1041,6 @@ optgroup {
    over a background colour, and inset:0 + mask-position:center puts it dead
    centre of the box on both axes at any size. */
 .chip-toggle input,
-.tag-check input,
 .fselect-option input {
   -webkit-appearance: none;
   appearance: none;
@@ -1057,7 +1056,6 @@ optgroup {
 }
 
 .chip-toggle input::after,
-.tag-check input::after,
 .fselect-option input::after {
   content: '';
   position: absolute;
@@ -1075,13 +1073,11 @@ optgroup {
 }
 
 .chip-toggle input:checked,
-.tag-check input:checked,
 .fselect-option input:checked {
   background: var(--ink);
 }
 
 .chip-toggle input:checked::after,
-.tag-check input:checked::after,
 .fselect-option input:checked::after {
   opacity: 1;
 }
@@ -1221,15 +1217,6 @@ optgroup {
 .active-chip:hover .active-chip-x {
   background: var(--ink);
   color: var(--white);
-}
-
-.tag-check {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: var(--fs-body);
-  color: var(--ink);
-  cursor: pointer;
 }
 
 /* ================= Workspace ================= */
@@ -2245,14 +2232,6 @@ a.page-step:focus-visible {
   color: var(--muted);
 }
 
-/* Local-only "add a job" panel (dev builds only). */
-.admin-panel {
-  border: 2px dashed var(--line-strong);
-  border-radius: var(--radius);
-  padding: var(--s5);
-  background: var(--chip);
-}
-
 /* Info "i" affordance with hover/focus tooltip bubble. */
 .info-tip {
   position: relative;
@@ -2900,32 +2879,6 @@ a.occ-visa-code:focus-visible {
   }
 }
 
-/* Post-a-job input form */
-.job-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s5);
-  margin-top: var(--s4);
-}
-
-/* Uniform spacing between every block in the form (fields within a grid already
-   sit 24px apart, so grid sections don't crowd each other at the seams). */
-.job-form > p {
-  margin: 0;
-}
-
-.job-form-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--s5);
-}
-
-/* The dev-only admin keeps a dense two-column layout. */
-.admin-panel .job-form-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s4);
-}
-
 /* A label sits 8px from its own input and 24px from the next field, so the
    pairing is never ambiguous. */
 .field {
@@ -2933,10 +2886,6 @@ a.occ-visa-code:focus-visible {
   flex-direction: column;
   gap: var(--s2);
   min-width: 0;
-}
-
-.field-wide {
-  grid-column: 1 / -1;
 }
 
 .field label {
@@ -3032,21 +2981,7 @@ a.occ-visa-code:focus-visible {
   color: var(--muted);
 }
 
-/* Errors stay at the small step rather than the caption step - a message that
-   asks the reader to fix something should not be the quietest text on screen. */
-.field-error-inline {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-strong);
-  color: var(--ink);
-}
-
 /* Label above a tag group / pick control (matches the input labels). */
-/* Matches .field label so every field label is the same size and spacing. */
-.label-text {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-strong);
-  color: var(--ink);
-}
 
 /* Selectable list tags (e.g. MLTSSL / CSOL checkboxes). */
 .visa-tags {
@@ -3057,22 +2992,6 @@ a.occ-visa-code:focus-visible {
   border: 1px solid var(--line);
   border-radius: var(--ctrl-radius);
   background: var(--white);
-}
-
-/* Count badge next to a picker label. */
-.picker-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  margin-left: var(--s2);
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--on-ink);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-strong);
 }
 
 /* Visa toggle chips (multi-select). */
@@ -3180,66 +3099,10 @@ a.occ-visa-code:focus-visible {
   color: var(--ink);
 }
 
-/* Pick-or-add inline "new value" row. */
-.pick-add-row {
-  display: flex;
-  gap: var(--s2);
-  align-items: center;
-}
-
-.pick-add-row input {
-  flex: 1 1 auto;
-}
-
 .btn-small {
   padding: var(--s2) var(--s3);
   font-size: var(--fs-sm);
   border-radius: var(--ctrl-radius);
-}
-
-.btn-ghost {
-  background: transparent;
-}
-
-/* Nested "add occupation" panel inside the admin. */
-.add-occ {
-  margin: 0;
-  padding: var(--s4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--white);
-}
-
-.add-occ h3 {
-  margin: 0 0 var(--s1);
-  font-size: var(--fs-h3);
-  color: var(--ink);
-}
-
-/* An error keeps the most emphasis of the three notices - full ink, semibold,
-   and the heaviest rule - but still no fill. */
-.job-form-error {
-  margin: 0;
-  padding: 2px 0 2px var(--s4);
-  border-left: 3px solid var(--ink);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-strong);
-  line-height: var(--lh-body);
-  color: var(--ink);
-}
-
-.job-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s3);
-  margin-top: 0;
-}
-
-@media (max-width: 640px) {
-  .job-form-grid,
-  .admin-panel .job-form-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Sized from the scale, not from its parent - an em here would compute to a
@@ -4052,47 +3915,6 @@ a.occ-visa-code:focus-visible {
    field, nothing matches it right now" instead of leaving you wondering. */
 .fselect-option:has(input:not(:checked)) .fselect-option-count:empty::before {
   content: '0';
-}
-
-/* ================= Local admin =================
-   A page, not a panel bolted onto the employer one. It only exists in a dev
-   build, so it borrows the ordinary form styling rather than shouting about
-   being a tool. */
-.admin-page .job-form {
-  margin-top: var(--s5);
-}
-
-/* Steps in the order an ad gets transcribed, each one legible as a step. */
-.admin-group {
-  margin: 0;
-  padding: 0 0 var(--s5);
-  border: 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.admin-group:last-of-type {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.admin-group > legend {
-  padding: 0 0 var(--s3);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-strong);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-/* The confirmation sits where the eye lands after pressing Save. */
-.job-form-saved {
-  margin: 0;
-  padding: 2px 0 2px var(--s4);
-  border-left: 3px solid var(--ink);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-strong);
-  line-height: var(--lh-body);
-  color: var(--ink);
 }
 
 /* Two ways forward from an empty board, side by side: one primary, one not. */

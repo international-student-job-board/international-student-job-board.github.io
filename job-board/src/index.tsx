@@ -4,15 +4,14 @@ import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 import { loadOccupations, loadOscaOccupations, loadInvitationRound } from './references';
-import { loadConstants } from './constants';
 import { loadRecentJobs } from './jobs';
 
 const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement);
 
 /**
- * The occupation reference and the pick-lists are fetched before the first render, which is
+ * The occupation reference is fetched before the first render, which is
  * what lets every caller stay synchronous - resolveOccupation is used inside filtering and
- * inside render, and threading a promise through all of that to save two small files at
+ * inside render, and threading a promise through all of that to save a few small files at
  * boot would not be a trade worth making.
  */
 // The newest few days of roles start downloading now, alongside the reference data rather than
@@ -23,7 +22,6 @@ void loadRecentJobs();
 Promise.allSettled([
   loadOccupations(),
   loadOscaOccupations(),
-  loadConstants(),
   loadInvitationRound(),
 ]).then((results) => {
   results

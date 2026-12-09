@@ -49,9 +49,7 @@ describe('reading the CSV', () => {
             'Base salary currency': 'USD',
             'Base salary min AUD': '142788',
             'Base salary max AUD': '160727',
-            'Company salary estimate AUD': '106331',
-            'Salary source': 'levels.fyi',
-            'Salary source URL': 'https://www.levels.fyi/jobs?jobId=1',
+            'Salary source': 'advert',
           })
         )
       )
@@ -67,13 +65,10 @@ describe('reading the CSV', () => {
       minAud: 142788,
       maxAud: 160727,
     });
-    expect(job.salary.estimateAud).toBe(106331);
-    expect(job.salary.source).toBe('levels.fyi');
-    expect(job.salary.isEstimate).toBe(true);
-    expect(job.salary.sourceUrl).toContain('levels.fyi');
+    expect(job.salary.source).toBe('advert');
   });
 
-  test('an advert-sourced salary is not an estimate', () => {
+  test('a salary from anywhere but the advert is not shown', () => {
     const [job] = toJobs(
       parseCsv(
         csv(
@@ -81,33 +76,17 @@ describe('reading the CSV', () => {
             'Base salary min AUD': '115000',
             'Base salary max AUD': '160000',
             'Base salary currency': 'AUD',
-            'Salary source': 'advert',
+            'Salary source': 'levels.fyi',
           })
         )
       )
     );
-    expect(job.salary.source).toBe('advert');
-    expect(job.salary.isEstimate).toBe(false);
+    expect(job.salary).toEqual({ source: '' });
   });
 
   test('a role spanning two job levels keeps both, semicolon-separated', () => {
     const [job] = toJobs(parseCsv(csv(row({ 'Job level': 'Mid;Senior' }))));
     expect(job.jobLevels).toEqual(['Mid', 'Senior']);
-  });
-
-  test('a Glassdoor estimate records how specific it is', () => {
-    const [job] = toJobs(
-      parseCsv(
-        csv(
-          row({
-            'Company salary estimate AUD': '95000',
-            'Salary source': 'glassdoor',
-            'Salary scope': 'company',
-          })
-        )
-      )
-    );
-    expect(job.salary.scope).toBe('company');
   });
 
   test("the role's state comes with its city, and not without one", () => {
@@ -124,8 +103,7 @@ describe('reading the CSV', () => {
   test('a role with no salary data carries an empty pay block', () => {
     const [job] = toJobs(parseCsv(csv(row())));
     expect(job.salary.base).toBeUndefined();
-    expect(job.salary.estimateAud).toBeUndefined();
-    expect(job.salary.isEstimate).toBe(false);
+    expect(job.salary.source).toBe('');
     expect(job.educationLevels).toEqual([]);
   });
 
