@@ -71,7 +71,8 @@
     "fast-uri": "^3.1.0",
     "js-yaml": "^4.1.1",
     "underscore": "^1.13.7",
-    "uuid": "^9.0.1"
+    "uuid": "^9.0.1",
+    "websocket-driver": "^0.8.3"
   },
   "devDependencies": {
     "prettier": "^3.9.6"
