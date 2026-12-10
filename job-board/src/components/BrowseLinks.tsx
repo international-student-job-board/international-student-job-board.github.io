@@ -29,13 +29,13 @@ function Group({ title, section, links }: { title: string; section: string; link
 
 /**
  * Ways into the board, by what a person searches for: a capital city, a state, a kind of work, an
- * industry, employers that sponsor visas. Each is a real link to its own address - the same
+ * employer's or an occupation's industry, employers that sponsor visas. Each is a real link to its own address - the same
  * address the board's filters write when set by hand - so a reader can jump to one and a crawler
  * can follow it.
  */
 export function BrowseLinks({ jobs }: { jobs: Job[] }) {
   const groups = useMemo(() => browseLinks(jobs), [jobs]);
-  const { cities, states, types, industries, levels, sponsors } = groups;
+  const { cities, states, types, industries, occupationIndustries, levels, sponsors } = groups;
   if (Object.values(groups).every((links) => !links.length)) return null;
 
   return (
@@ -50,7 +50,12 @@ export function BrowseLinks({ jobs }: { jobs: Job[] }) {
         <Group title="Visa sponsorship" section="sponsor" links={sponsors} />
         <Group title="Jobs by level" section="level" links={levels} />
         <Group title="Jobs by kind of work" section="type" links={types} />
-        <Group title="Jobs by industry" section="industry" links={industries} />
+        <Group title="Jobs by company industry" section="industry" links={industries} />
+        <Group
+          title="Jobs by occupation industry"
+          section="occupation-industry"
+          links={occupationIndustries}
+        />
       </div>
     </nav>
   );

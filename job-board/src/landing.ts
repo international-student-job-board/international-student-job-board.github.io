@@ -13,6 +13,7 @@ import { BASE, pathFor, relativePath } from './routes';
 import { Job } from './types';
 import { CAPITAL_LOCATIONS } from './geo';
 import { filtersToParams } from './filterParams';
+import { occupationIndustriesFor } from './references';
 
 /** One of the views a landing page stands for. */
 export interface View {
@@ -297,6 +298,7 @@ export function browseLinks(jobs: Job[]): {
   states: BrowseLink[];
   types: BrowseLink[];
   industries: BrowseLink[];
+  occupationIndustries: BrowseLink[];
   levels: BrowseLink[];
   sponsors: BrowseLink[];
 } {
@@ -339,6 +341,15 @@ export function browseLinks(jobs: Job[]): {
     }
   }
 
+  // The industries the role's occupation belongs to (Jobs and Skills Australia) - several
+  // per role, and the role counts in each, as the Occupation industry filter has it.
+  const occupationIndustryCounts = new Map<string, number>();
+  for (const job of jobs) {
+    for (const industry of occupationIndustriesFor(job)) {
+      occupationIndustryCounts.set(industry, (occupationIndustryCounts.get(industry) ?? 0) + 1);
+    }
+  }
+
   return {
     cities: present(
       tally((job) => (CAPITALS.has(job.location) ? job.location : undefined)).map(([location, n]) =>
@@ -355,6 +366,15 @@ export function browseLinks(jobs: Job[]): {
       .map(([industry, n]) => ({
         label: prettyLabel(industry),
         path: boardWith({ industries: [industry] }),
+        count: n,
+      })),
+    occupationIndustries: Array.from(occupationIndustryCounts)
+      .filter(([, n]) => n >= MIN_ROLES)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, BROWSE_LIMIT)
+      .map(([industry, n]) => ({
+        label: industry,
+        path: boardWith({ occupationIndustries: [industry] }),
         count: n,
       })),
     types: present(

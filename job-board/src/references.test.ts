@@ -14,6 +14,8 @@ import {
   setOccupationProfiles,
   setOscaOccupations,
   skillLevelsFor,
+  australianSkillLevel,
+  skillLevelLabel,
   industriesFor,
   industryUrl,
   oscaUnitGroupsFor,
@@ -221,6 +223,19 @@ describe('occupation profiles: skill level, industries and OSCA unit group', () 
       '2613': { industries: [1, 0], jsa: '2613-software-and-applications-programmers' },
       '261399': { skillLevel: '1' },
     });
+  });
+
+  test('where Australia and New Zealand differ, the Australian skill level', () => {
+    setOccupationProfiles(INDUSTRIES, { '411111': { skillLevel: '5 Aus,4 NZ' } });
+    expect(skillLevelsFor(role({ anzsco2022: ['411111'] }))).toEqual(['5']);
+    expect(australianSkillLevel('1 Aus,2 NZ')).toBe('1');
+    expect(australianSkillLevel('3')).toBe('3');
+    expect(australianSkillLevel('')).toBe('');
+  });
+
+  test('the skill level filter labels its blank option "Not specified", not "Level"', () => {
+    expect(skillLevelLabel('')).toBe('');
+    expect(skillLevelLabel('2')).toBe('Level 2 - Associate degree, advanced diploma or diploma');
   });
 
   test("the skill level is the occupation's, once", () => {

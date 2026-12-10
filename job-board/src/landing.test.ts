@@ -16,6 +16,7 @@ import {
 } from './landing';
 import { prettyLabel } from './labels';
 import { Job } from './types';
+import { setOccupationProfiles } from './references';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const generator = require('../scripts/landing-pages.js');
@@ -302,6 +303,10 @@ describe('the links the board offers', () => {
       locationState: 'Victoria',
       type: 'Sales',
       jobLevels: [],
+      anzsco2022: [],
+      anzsco2013: [],
+      anzscoUnitGroups: [],
+      anzscoUnitGroupTitles: [],
       company: { accreditedSponsor: over.sponsor ?? false, industries: [] },
       ...over,
     }) as unknown as Job;
@@ -369,12 +374,40 @@ describe('the links the board offers', () => {
     ]);
   });
 
+  test("occupation industries - a role counts in each of its occupation's", () => {
+    setOccupationProfiles(
+      ['Financial and Insurance Services', 'Information Media and Telecommunications'],
+      {
+        '261313': { industries: [0, 1] },
+        '221111': { industries: [0] },
+      }
+    );
+    const jobs = [
+      ...Array.from({ length: 10 }, () => job({ anzsco2022: ['261313'] })),
+      ...Array.from({ length: 5 }, () => job({ anzsco2022: ['221111'] })),
+    ];
+    expect(browseLinks(jobs).occupationIndustries).toEqual([
+      {
+        label: 'Financial and Insurance Services',
+        path: '/?occindustry=Financial+and+Insurance+Services',
+        count: 15,
+      },
+      {
+        label: 'Information Media and Telecommunications',
+        path: '/?occindustry=Information+Media+and+Telecommunications',
+        count: 10,
+      },
+    ]);
+    setOccupationProfiles([], {});
+  });
+
   test('nothing when there are too few roles to make a page', () => {
     expect(browseLinks([job({ locationState: '' }), job({ locationState: '' })])).toEqual({
       cities: [],
       states: [],
       types: [],
       industries: [],
+      occupationIndustries: [],
       levels: [],
       sponsors: [],
     });

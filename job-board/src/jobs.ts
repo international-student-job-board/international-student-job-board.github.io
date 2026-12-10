@@ -8,6 +8,7 @@ import { dateValue } from './format';
 import { setUnitGroupTitles, setInvitedScores } from './references';
 import { dataUrl, datasetUrl } from './dataUrl';
 import JOB_COLUMNS from './jobColumns.json';
+import JOB_TYPE_NAMES from './jobTypeNames.json';
 
 const JOBS_URL = datasetUrl('jobs.csv');
 
@@ -92,11 +93,22 @@ function toSalary(row: Record<string, string>): Salary {
   return fromAdvert && base ? { base, source: 'advert' } : { source: '' };
 }
 
+/**
+ * A job type as the board names it. The listings' own name for a few categories reads
+ * narrower than the roles in them ("Backend development" holds software engineers of every
+ * kind), so src/jobTypeNames.json renames those - read by scripts/seo-assets.js too, so the
+ * static pages and landing pages use the same names.
+ */
+export function jobTypeName(type: string): string {
+  const trimmed = type.trim();
+  return (JOB_TYPE_NAMES as Record<string, string>)[trimmed] ?? trimmed;
+}
+
 function toJob(row: Record<string, string>, company: Company): Job {
   return {
     id: (row['Job ID'] ?? '').trim(),
     title: (row['Job title'] ?? '').trim(),
-    type: (row['Job type'] ?? '').trim(),
+    type: jobTypeName(row['Job type'] ?? ''),
     occupationNames: splitNames(row['ANZSCO occupation']),
     anzsco2022: anzscoCodes(row['ANZSCO 2022']),
     anzsco2013: anzscoCodes(row['ANZSCO 2013']),

@@ -107,7 +107,7 @@ describe('the newest roles are on screen before the whole board has loaded', () 
     try {
       render(<App />);
       await screen.findByRole('link', { name: /platform engineer/i });
-      expect(screen.getByRole('button', { name: /^filters/i })).toHaveAttribute(
+      expect(screen.getByRole('button', { name: /^search and filters/i })).toHaveAttribute(
         'aria-expanded',
         'false'
       );
@@ -120,7 +120,7 @@ describe('the newest roles are on screen before the whole board has loaded', () 
   test('on a wide screen they start open, beside the list', async () => {
     render(<App />);
     await screen.findByRole('link', { name: /platform engineer/i });
-    expect(screen.getByRole('button', { name: /^filters/i })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^search and filters/i })).toHaveAttribute(
       'aria-expanded',
       'true'
     );

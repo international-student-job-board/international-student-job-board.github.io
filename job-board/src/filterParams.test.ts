@@ -24,6 +24,8 @@ const EMPTY: FilterState = {
   invitedOccupations: [],
   unitGroups: [],
   oscas: [],
+  skillLevels: [],
+  occupationIndustries: [],
   occupationLists: [],
   pathwayVisas: [],
   sponsor: [],
@@ -118,4 +120,9 @@ test('pruneToOptions returns the same object when nothing needs dropping', () =>
     jobLocations: ['Melbourne, Victoria', 'Brisbane, Queensland'],
   } as never);
   expect(same).toBe(f);
+});
+
+test('a link shared before a job type was renamed finds the renamed type', () => {
+  const out = filtersFromParams(new URLSearchParams('type=Backend+development&type=Sales'), EMPTY);
+  expect(out.types).toEqual(['Software Development', 'Sales']);
 });

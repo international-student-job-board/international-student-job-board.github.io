@@ -457,11 +457,21 @@ function profileCodesFor(job: Job): { occupations: string[]; unitGroups: string[
   };
 }
 
-/** The ABS skill levels of the role's occupations, e.g. ["1"]. */
+/** The ABS skill levels of the role's occupations, e.g. ["1"] - several when its
+ * occupations sit at different levels. */
+/**
+ * The Australian skill level from the ABS value. Where Australia and New Zealand rate an
+ * occupation differently the ABS writes both - "5 Aus,4 NZ" - and this board is Australia's.
+ */
+export function australianSkillLevel(value: string): string {
+  const match = /(\d)\s*Aus/i.exec(value) ?? /^\s*(\d)\b/.exec(value);
+  return match ? match[1] : '';
+}
+
 export function skillLevelsFor(job: Job): string[] {
   const levels = profileCodesFor(job)
-    .occupations.map((code) => PROFILES[code]?.skillLevel)
-    .filter((level): level is string => Boolean(level));
+    .occupations.map((code) => australianSkillLevel(PROFILES[code]?.skillLevel ?? ''))
+    .filter(Boolean);
   return Array.from(new Set(levels)).sort();
 }
 
@@ -472,8 +482,9 @@ export interface RoleIndustries {
 }
 
 /**
- * The industries employing most people in the role's occupation, ranked, from Jobs and
- * Skills Australia. The occupation's own figures where JSA has them, else its unit group's.
+ * The industries the role's occupation belongs to, from Jobs and Skills Australia: up to
+ * three per ANZSCO code, and the union across every code the role maps to, so a role can
+ * have several. The occupation's own figures where JSA has them, else its unit group's.
  */
 export function industriesFor(job: Job): RoleIndustries {
   const { occupations, unitGroups } = profileCodesFor(job);
@@ -498,26 +509,42 @@ export function industriesFor(job: Job): RoleIndustries {
   return { industries: [] };
 }
 
-/** What the industries are, beside them. */
+/** Just the industry names, for the filter. */
+export function occupationIndustriesFor(job: Job): string[] {
+  return industriesFor(job).industries.map((industry) => industry.name);
+}
+
+/** What the occupation industries are, beside them and on their filter. */
 export const INDUSTRY_NOTE =
-  'The industries employing the most people in this occupation, most first, from Jobs and ' +
-  'Skills Australia. Where it has no figures for the occupation itself, those for its ' +
-  'ANZSCO unit group are shown.';
+  'Industries this occupation belongs to based on the ANZSCO code or unit group, from Jobs ' +
+  'and Skills Australia. These are the top 3 industries employing this occupation.';
+
+/** "1" -> "Level 1 - Bachelor degree or higher", for the filter. Blank - the filter's
+ * "not specified" option - stays blank, for the caller's "Not specified". */
+export function skillLevelLabel(level: string): string {
+  if (!level.trim()) return '';
+  const meaning = SKILL_LEVEL_MEANINGS[level.trim()];
+  return meaning ? `Level ${level} - ${meaning}` : `Level ${level}`;
+}
 
 // The ABS explanation of ANZSCO skill levels.
 export const SKILL_LEVEL_URL =
   'https://www.abs.gov.au/statistics/classifications/anzsco-australian-and-new-zealand-standard-classification-occupations/2022/conceptual-basis-anzsco';
 
 /** What each skill level means, beside the role's. */
+const SKILL_LEVEL_MEANINGS: Record<string, string> = {
+  '1': 'Bachelor degree or higher',
+  '2': 'Associate degree, advanced diploma or diploma',
+  '3': 'Certificate IV, or Certificate III with at least two years of on-the-job training',
+  '4': 'Certificate II or III',
+  '5': 'Certificate I or secondary education',
+};
+
 export const SKILL_LEVEL_NOTE = [
   'The ABS skill level of the ANZSCO occupation - the qualification or experience it ' +
     'usually needs, from 1 (highest) to 5.',
   '',
-  '1 - Bachelor degree or higher',
-  '2 - Associate degree, advanced diploma or diploma',
-  '3 - Certificate IV, or Certificate III with at least two years of on-the-job training',
-  '4 - Certificate II or III',
-  '5 - Certificate I or secondary education',
+  ...Object.entries(SKILL_LEVEL_MEANINGS).map(([level, meaning]) => `${level} - ${meaning}`),
 ].join('\n');
 
 // ---- ANZSCO unit groups ---------------------------------------------------

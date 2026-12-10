@@ -128,6 +128,13 @@ test('skill level, industries and OSCA unit group come from the occupation index
     expect.stringContaining('/industries/financial-and-insurance-services')
   );
   expect(screen.getByLabelText('Where the industries come from')).toBeInTheDocument();
+  // Two industries, so the label is plural - and named for the occupation, not the employer.
+  expect(industries).toHaveTextContent('Occupation industries');
+  // Separated by commas, none after the last.
+  expect(industries).toHaveTextContent(
+    'Professional, Scientific and Technical Services,Financial and Insurance Services'
+  );
+  expect(industries.textContent).not.toMatch(/Financial and Insurance Services,/);
 
   expect(factWithTip('What an OSCA unit group is')).toHaveTextContent('Software Programmers');
   expect(factWithTip('What an OSCA unit group is')).toHaveTextContent('2613');
@@ -139,4 +146,11 @@ test('a role with no profile shows "Not specified" for skill level, industry and
   expect(factWithTip('What the skill level means')).toHaveTextContent('Not specified');
   expect(factWithTip('Where the industries come from')).toHaveTextContent('Not specified');
   expect(factWithTip('What an OSCA unit group is')).toHaveTextContent('Not specified');
+});
+
+test("the employer's industry is labelled as the company's, apart from the occupation's", () => {
+  const base = job();
+  render(<JobDetail job={job({ company: { ...base.company, industries: ['fintech'] } })} />);
+  expect(screen.getByText('Company industry')).toBeInTheDocument();
+  expect(factWithTip('Where the industries come from')).toHaveTextContent('Occupation industry');
 });

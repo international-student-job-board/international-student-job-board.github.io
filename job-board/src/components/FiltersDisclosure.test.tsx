@@ -8,7 +8,7 @@ test('the filter section is closed first and the header opens and closes it', ()
     </FiltersDisclosure>
   );
 
-  const toggle = screen.getByRole('button', { name: /Filters/ });
+  const toggle = screen.getByRole('button', { name: /Search and filters/ });
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByTestId('bar')).not.toBeInTheDocument();
 
@@ -26,7 +26,7 @@ test('a count of active filters shows on the header even while closed', () => {
       <div>bar</div>
     </FiltersDisclosure>
   );
-  expect(screen.getByRole('button', { name: /Filters/ })).toHaveTextContent('3');
+  expect(screen.getByRole('button', { name: /Search and filters/ })).toHaveTextContent('3');
 });
 
 test('defaultOpen renders the bar straight away', () => {

@@ -31,6 +31,8 @@ const {
   typeLabel,
 } = require('./landing-pages');
 const { datasetPath } = require('./datasets');
+// The board's names for a few job types - the same table src/jobs.ts reads.
+const JOB_TYPE_NAMES = require('../src/jobTypeNames.json');
 const { jobPosting } = require('./job-posting');
 const { recentWindow, RECENT_DAYS } = require('./recent-window');
 
@@ -181,6 +183,35 @@ function linkedinId(url) {
   return match ? Number(match[1]) : 0;
 }
 
+/** occupation-index.json's industry names and per-code profiles; empty when it's absent. */
+const OCCUPATION_INDEX = (() => {
+  const source = datasetPath('occupation-index.json');
+  if (!fs.existsSync(source)) return { industries: [], profiles: {} };
+  const index = JSON.parse(fs.readFileSync(source, 'utf8'));
+  return { industries: index.industries || [], profiles: index.profiles || {} };
+})();
+
+/**
+ * The industries a role's occupation belongs to, the way src/references.ts's industriesFor
+ * reads them: the six-digit occupations' own figures where any have them, else their unit
+ * groups' (the unit group column, or the occupations' first four digits). Every code the
+ * role maps to adds its industries, so a role can have several.
+ */
+function occupationIndustriesOf(occupationCells, unitGroupCell) {
+  const occupations = Array.from(new Set(occupationCells.match(/\b\d{6}\b/g) || []));
+  const listed = Array.from(new Set(unitGroupCell.match(/\b\d{4}\b/g) || []));
+  const unitGroups = listed.length
+    ? listed
+    : Array.from(new Set(occupations.map((code) => code.slice(0, 4))));
+  for (const codes of [occupations, unitGroups]) {
+    const ranked = codes.flatMap((code) => OCCUPATION_INDEX.profiles[code]?.industries || []);
+    if (ranked.length) {
+      return Array.from(new Set(ranked.map((i) => OCCUPATION_INDEX.industries[i]))).filter(Boolean);
+    }
+  }
+  return [];
+}
+
 function readJobs() {
   const source = datasetPath('jobs.csv');
   if (!fs.existsSync(source)) return { headerLine: '', jobs: [] };
@@ -207,7 +238,7 @@ function readJobs() {
         title: at(cells, 'Job title').trim(),
         company: at(cells, 'Company name').trim(),
         tagline: at(cells, 'Tagline').trim(),
-        type: at(cells, 'Job type').trim(),
+        type: JOB_TYPE_NAMES[at(cells, 'Job type').trim()] ?? at(cells, 'Job type').trim(),
         occupation: at(cells, 'ANZSCO occupation').trim(),
         city: at(cells, 'Job city').trim(),
         // The role's own city and state, worked out by the pipeline from where the advert
@@ -255,6 +286,11 @@ function readJobs() {
           .split(/[;|]|,\s/)
           .map((value) => value.trim())
           .filter(Boolean),
+        // The role's industries by occupation (Jobs and Skills Australia), for the browse links.
+        occupationIndustries: occupationIndustriesOf(
+          at(cells, 'ANZSCO 2022') + ';' + at(cells, 'ANZSCO 2013'),
+          at(cells, 'ANZSCO unit group')
+        ),
         sponsor: /^true$/i.test(at(cells, 'Accredited sponsor').trim()),
         hiresStudents: /^true$/i.test(at(cells, 'Hires international students').trim()),
       };
@@ -404,8 +440,9 @@ function main() {
       page.sponsor && !(page.location && page.type) && (!page.location || CAPITALS.has(page.location))
   );
 
-  // States and industries have no landing page of their own: their links are the board with that
-  // filter set - the same address, and the same lists, as the app's browse links.
+  // States and industries - the employer's and the occupation's - have no landing page of their
+  // own: their links are the board with that filter set - the same address, and the same lists,
+  // as the app's browse links (src/landing.ts).
   const counted = (values) => {
     const counts = new Map();
     for (const value of values) if (value) counts.set(value, (counts.get(value) || 0) + 1);
@@ -421,6 +458,10 @@ function main() {
     .filter(([, n]) => n >= 10)
     .slice(0, 12)
     .map(([industry, n]) => boardLink('industry', industry, typeLabel(industry), n));
+  const occupationIndustryLinks = counted(jobs.flatMap((job) => job.occupationIndustries))
+    .filter(([, n]) => n >= 10)
+    .slice(0, 12)
+    .map(([industry, n]) => boardLink('occindustry', industry, industry, n));
 
   /** Every way into the board a person might search for, as links a crawler can follow. */
   const browse = () =>
@@ -441,7 +482,10 @@ function main() {
         ? `<section aria-labelledby="browse-types"><h2 id="browse-types">Jobs by kind of work</h2>${pageList(typePages, 12)}</section>`
         : '',
       industryLinks.length
-        ? `<section aria-labelledby="browse-industries"><h2 id="browse-industries">Jobs by industry</h2><ul>${industryLinks.join('')}</ul></section>`
+        ? `<section aria-labelledby="browse-industries"><h2 id="browse-industries">Jobs by company industry</h2><ul>${industryLinks.join('')}</ul></section>`
+        : '',
+      occupationIndustryLinks.length
+        ? `<section aria-labelledby="browse-occupation-industries"><h2 id="browse-occupation-industries">Jobs by occupation industry</h2><ul>${occupationIndustryLinks.join('')}</ul></section>`
         : '',
     ].join('');
 
