@@ -7,6 +7,7 @@
  * "off", so a hand-edited or stale link still lands somewhere sensible.
  */
 import { FilterState, FilterListKey, POSTED_WINDOWS } from './components/Filters';
+import JOB_TYPE_NAMES from './jobTypeNames.json';
 import {
   CompanyFilterKey,
   CompanyFilters,
@@ -33,6 +34,8 @@ const LIST_PARAM: Record<FilterListKey, string> = {
   invitedOccupations: 'invited',
   unitGroups: 'unitgroup',
   oscas: 'osca',
+  skillLevels: 'skilllevel',
+  occupationIndustries: 'occindustry',
   occupationLists: 'list',
   pathwayVisas: 'visa',
   sponsor: 'sponsor',
@@ -80,7 +83,11 @@ export function filtersFromParams(params: URLSearchParams, base: FilterState): F
   const next: FilterState = { ...base };
 
   for (const key of LIST_KEYS) {
-    const values = params.getAll(LIST_PARAM[key]).map(decodeValue);
+    let values = params.getAll(LIST_PARAM[key]).map(decodeValue);
+    // A link shared before a job type was renamed still lands on its roles.
+    if (key === 'types') {
+      values = values.map((v) => (JOB_TYPE_NAMES as Record<string, string>)[v] ?? v);
+    }
     // De-dupe, keep order, drop nothing else - validity against the live options
     // is the caller's call once the data has loaded.
     if (values.length) next[key] = Array.from(new Set(values));

@@ -5,12 +5,17 @@ import {
   oscaName,
   unitGroupTitle,
   invitedScoreFor,
+  skillLevelLabel,
   ANZSCO_NOTE,
+  INDUSTRY_NOTE,
+  JSA_INDUSTRIES_URL,
   INVITED_ROUND_NOTE,
   LEADS_TO_VISA_NOTE,
   MANUAL_REVIEW_NOTE,
   OCCUPATION_LIST_NOTE,
   OSCA_NOTE,
+  SKILL_LEVEL_NOTE,
+  SKILL_LEVEL_URL,
   SKILL_OCCUPATION_LIST_URL,
   SKILLSELECT_INVITATION_ROUNDS_URL,
   SPONSOR_NOTE,
@@ -38,11 +43,12 @@ export interface FilterState {
   jobStates: string[];
   types: string[];
   /** Full-time / Part-time / … - a different question from `types`, which is the
-   * Dealroom role category ("Backend development"). */
+   * listings' role category ("Software Development"). */
   employmentTypes: string[];
   jobLevels: string[];
   workArrangements: string[];
   educationLevels: string[];
+  /** The employer's industries, from the listing. */
   industries: string[];
   /** The company's own tags - what it makes and how it makes money. */
   companyTypes: string[];
@@ -53,6 +59,11 @@ export interface FilterState {
   invitedOccupations: string[];
   unitGroups: string[];
   oscas: string[];
+  /** ABS skill levels of the role's occupations, "1" to "5". */
+  skillLevels: string[];
+  /** The industries the role's occupation belongs to (Jobs and Skills Australia) - not
+   * the employer's, which is `industries`. */
+  occupationIndustries: string[];
   occupationLists: string[];
   pathwayVisas: string[];
   /** Each 'yes' | 'no' | '' (not checked yet), any combination. */
@@ -83,6 +94,8 @@ export type FilterListKey =
   | 'invitedOccupations'
   | 'unitGroups'
   | 'oscas'
+  | 'skillLevels'
+  | 'occupationIndustries'
   | 'occupationLists'
   | 'pathwayVisas'
   | 'sponsor'
@@ -161,7 +174,7 @@ const FIELDS: FieldMeta[] = [
   { key: 'jobLevels', label: 'Job level' },
   { key: 'workArrangements', label: 'Work arrangement' },
   { key: 'educationLevels', label: 'Education' },
-  { key: 'industries', label: 'Industry', format: prettyLabel },
+  { key: 'industries', label: 'Company industry', format: prettyLabel },
   { key: 'companyTypes', label: 'Model & tech', format: prettyLabel },
   { key: 'growthStages', label: 'Stage', format: prettyLabel },
   { key: 'hqLocations', label: 'Employer HQ location', format: locationLabel },
@@ -181,6 +194,22 @@ const FIELDS: FieldMeta[] = [
     tooltip: UNIT_GROUP_NOTE,
   },
   { key: 'oscas', label: 'OSCA occupations', format: oscaLabel, tooltip: OSCA_NOTE },
+  {
+    key: 'skillLevels',
+    label: 'Skill level',
+    format: skillLevelLabel,
+    tooltip: SKILL_LEVEL_NOTE,
+    tooltipLink: { label: 'ANZSCO skill levels (ABS)', href: SKILL_LEVEL_URL },
+  },
+  {
+    key: 'occupationIndustries',
+    label: 'Occupation industry',
+    tooltip: INDUSTRY_NOTE,
+    tooltipLink: {
+      label: 'Industry profiles (Jobs and Skills Australia)',
+      href: JSA_INDUSTRIES_URL,
+    },
+  },
   {
     key: 'occupationLists',
     label: 'Occupation list',
@@ -230,7 +259,17 @@ const MODAL_GROUPS: { title: string; keys: (FilterListKey | 'posted' | 'salary')
     keys: ['types', 'employmentTypes', 'jobLevels', 'workArrangements', 'educationLevels'],
   },
   { title: 'The employer', keys: ['companies', 'industries', 'companyTypes', 'growthStages'] },
-  { title: 'Occupation', keys: ['anzscos', 'unitGroups', 'oscas', 'occupationLists'] },
+  {
+    title: 'Occupation',
+    keys: [
+      'anzscos',
+      'unitGroups',
+      'oscas',
+      'skillLevels',
+      'occupationIndustries',
+      'occupationLists',
+    ],
+  },
 ];
 
 const listCount = (filters: FilterState) =>

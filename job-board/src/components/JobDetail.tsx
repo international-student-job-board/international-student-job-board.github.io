@@ -556,7 +556,7 @@ export function JobDetail({ job, titleLevel = 1 }: { job: Job; titleLevel?: 1 | 
             </div>
             <div className="fact">
               <dt className="fact-label">
-                {industries.length > 1 ? 'Industries' : 'Industry'}{' '}
+                {industries.length > 1 ? 'Occupation industries' : 'Occupation industry'}{' '}
                 <InfoTooltip
                   text={INDUSTRY_NOTE}
                   link={
@@ -574,8 +574,13 @@ export function JobDetail({ job, titleLevel = 1 }: { job: Job; titleLevel?: 1 | 
                   NOT_SPECIFIED
                 ) : (
                   <span className="fact-values">
-                    {industries.map((i) => (
-                      <Reference key={i.name} text={i.name} href={i.href} />
+                    {/* One per line, each but the last followed by a comma - the comma
+                        outside the link, so it isn't underlined with it. */}
+                    {industries.map((i, index) => (
+                      <span key={i.name}>
+                        <Reference text={i.name} href={i.href} />
+                        {index < industries.length - 1 && ','}
+                      </span>
                     ))}
                   </span>
                 )}
@@ -663,7 +668,9 @@ export function JobDetail({ job, titleLevel = 1 }: { job: Job; titleLevel?: 1 | 
           <dl className="detail-facts">
             {company.industries.length > 0 && (
               <div className="fact">
-                <dt className="fact-label">Industry</dt>
+                <dt className="fact-label">
+                  {company.industries.length > 1 ? 'Company industries' : 'Company industry'}
+                </dt>
                 <dd className="fact-value">{prettyLabels(company.industries).join(', ')}</dd>
               </div>
             )}

@@ -445,3 +445,18 @@ describe('a pre-loaded slice of the board', () => {
     expect(job.city).toBe('Perth');
   });
 });
+
+test("a renamed job type is read under the board's name", () => {
+  const jobs = toJobs(
+    parseCsv(
+      csv(
+        row({ 'Job ID': '1', 'Job type': 'Backend development' }),
+        row({ 'Job ID': '2', 'Job type': 'Frontend development' })
+      )
+    )
+  );
+  // toJobs sorts the roles, so look each up by its ID.
+  const byId = (id: string) => jobs.find((j) => j.id === id)?.type;
+  expect(byId('1')).toBe('Software Development');
+  expect(byId('2')).toBe('Frontend development');
+});

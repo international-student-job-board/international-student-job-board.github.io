@@ -6,6 +6,8 @@ import {
   occupationCodesFor,
   occupationListsFor,
   oscaCodesFor,
+  occupationIndustriesFor,
+  skillLevelsFor,
   unitGroupCodesFor,
   invitedOccupationCodesFor,
 } from './references';
@@ -32,6 +34,8 @@ export const EMPTY_FILTERS: FilterState = {
   invitedOccupations: [],
   unitGroups: [],
   oscas: [],
+  skillLevels: [],
+  occupationIndustries: [],
   occupationLists: [],
   pathwayVisas: [],
   sponsor: [],
@@ -142,6 +146,18 @@ export function matches(job: Job, filters: FilterState, postedAfter: number): bo
   // reads the same function - a role can always be found by the visas it is shown to offer.
   if (!overlaps(filters.unitGroups, unitGroupCodesFor(job))) return false;
   if (!overlaps(filters.oscas, oscaCodesFor(job))) return false;
+  // These two are worked out from the occupation index, so only when the filter is set -
+  // the option counts run this once per role for every other filter.
+  if (filters.skillLevels.length && !overlaps(filters.skillLevels, skillLevelsFor(job))) {
+    return false;
+  }
+  // A role's occupations can belong to several industries; any one of them matches.
+  if (
+    filters.occupationIndustries.length &&
+    !overlaps(filters.occupationIndustries, occupationIndustriesFor(job))
+  ) {
+    return false;
+  }
   if (!overlaps(filters.occupationLists, occupationListsFor(job))) return false;
   if (!overlaps(filters.pathwayVisas, pathwayVisasFor(job))) return false;
   if (!overlaps(filters.sponsor, answer(job.company.accreditedSponsor))) return false;
@@ -219,6 +235,8 @@ const FACET_PICKERS: Record<FilterListKey, (job: Job) => string[]> = {
   invitedOccupations: invitedOccupationCodesFor,
   unitGroups: unitGroupCodesFor,
   oscas: oscaCodesFor,
+  skillLevels: skillLevelsFor,
+  occupationIndustries: occupationIndustriesFor,
   occupationLists: occupationListsFor,
   pathwayVisas: pathwayVisasFor,
   sponsor: (j) => answer(j.company.accreditedSponsor),
@@ -286,10 +304,7 @@ export function computeFilterOptions(openJobs: Job[]): FilterOptions {
     employmentTypes: from(FACET_PICKERS.employmentTypes),
     jobLevels: from(FACET_PICKERS.jobLevels, byHierarchy(JOB_LEVEL_ORDER)),
     workArrangements: from(FACET_PICKERS.workArrangements),
-    educationLevels: from(
-      FACET_PICKERS.educationLevels,
-      byHierarchy(EDUCATION_LEVEL_ORDER)
-    ),
+    educationLevels: from(FACET_PICKERS.educationLevels, byHierarchy(EDUCATION_LEVEL_ORDER)),
     industries: from(FACET_PICKERS.industries),
     companyTypes: from(FACET_PICKERS.companyTypes),
     growthStages: from(FACET_PICKERS.growthStages),
@@ -298,6 +313,9 @@ export function computeFilterOptions(openJobs: Job[]): FilterOptions {
     anzscos: from(occupationCodesFor),
     unitGroups: from(unitGroupCodesFor),
     oscas: from(oscaCodesFor),
+    // "1" (highest) to "5" sorts as text the way it reads.
+    skillLevels: from(skillLevelsFor),
+    occupationIndustries: from(occupationIndustriesFor),
     occupationLists: from(occupationListsFor),
     pathwayVisas: from(pathwayVisasFor),
     // These two carry a value for every role - 'yes', 'no' or the blank sentinel - so they

@@ -1,6 +1,7 @@
 import { computeFilterOptions, UNSPECIFIED, EMPTY_FILTERS, cutoff, matches } from './jobFilters';
 import { daysBeforeISO } from './format';
 import { Job } from './types';
+import { setOccupationProfiles } from './references';
 
 const job = (over: Partial<Job> = {}): Job =>
   ({
@@ -181,5 +182,65 @@ describe('searching', () => {
 
   test('an empty search matches everything', () => {
     expect(found('   ', target)).toBe(true);
+  });
+});
+
+describe('the skill level and occupation industry filters', () => {
+  const INDUSTRIES = [
+    'Financial and Insurance Services',
+    'Professional, Scientific and Technical Services',
+    'Information Media and Telecommunications',
+  ];
+
+  beforeEach(() => {
+    setOccupationProfiles(INDUSTRIES, {
+      '261313': { skillLevel: '1', industries: [1, 0, 2] },
+      '221111': { skillLevel: '1', industries: [0] },
+      '313112': { skillLevel: '2' },
+      '3131': { industries: [2] },
+    });
+  });
+
+  const engineer = job({ id: '1', anzsco2022: ['261313'] });
+  const accountant = job({ id: '2', anzsco2022: ['221111'] });
+  // No figures of its own, so its industries come from its unit group.
+  const technician = job({ id: '3', anzsco2022: ['313112'], anzscoUnitGroups: ['3131'] });
+  const unmatched = job({ id: '4' });
+  const all = [engineer, accountant, technician, unmatched];
+  const pick = (filters: Partial<typeof EMPTY_FILTERS>) =>
+    all.filter((j) => matches(j, { ...EMPTY_FILTERS, ...filters }, 0)).map((j) => j.id);
+
+  test('the options are every level and industry the open roles have, plus "not specified"', () => {
+    const options = computeFilterOptions(all);
+    expect(options.skillLevels).toEqual(['1', '2', UNSPECIFIED]);
+    expect(options.occupationIndustries).toEqual([...INDUSTRIES].sort().concat(UNSPECIFIED));
+  });
+
+  test('a skill level finds the roles whose occupation sits at it', () => {
+    expect(pick({ skillLevels: ['1'] })).toEqual(['1', '2']);
+    expect(pick({ skillLevels: ['2', UNSPECIFIED] })).toEqual(['3', '4']);
+  });
+
+  test('a role whose occupation belongs to several industries is found by any of them', () => {
+    expect(pick({ occupationIndustries: ['Financial and Insurance Services'] })).toEqual([
+      '1',
+      '2',
+    ]);
+    expect(pick({ occupationIndustries: ['Information Media and Telecommunications'] })).toEqual([
+      '1',
+      '3',
+    ]);
+    expect(pick({ occupationIndustries: [UNSPECIFIED] })).toEqual(['4']);
+  });
+
+  test("the occupation's industries are a different filter from the employer's", () => {
+    const fintech = job({
+      id: '5',
+      company: { ...accountant.company, industries: ['fintech'] },
+    });
+    expect(matches(fintech, { ...EMPTY_FILTERS, industries: ['fintech'] }, 0)).toBe(true);
+    expect(matches(fintech, { ...EMPTY_FILTERS, occupationIndustries: ['fintech'] }, 0)).toBe(
+      false
+    );
   });
 });

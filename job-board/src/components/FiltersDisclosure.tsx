@@ -10,7 +10,7 @@ interface Props {
 }
 
 /**
- * The "Filters" open/close header that sits above the filter bar on both the
+ * The "Search and filters" open/close header that sits above the filter bar on both the
  * jobs board and the companies page - one collapsible section, same behaviour on
  * each. The bar (search, quick filters, "More filters", active chips) is the
  * `children`; it mounts only while open.
@@ -26,7 +26,7 @@ export function FiltersDisclosure({ activeCount, defaultOpen = false, children }
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        Filters
+        Search and filters
         {activeCount > 0 && (
           <span className="filters-toggle-count">
             {activeCount}
